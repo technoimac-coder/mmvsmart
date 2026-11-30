@@ -3164,6 +3164,11 @@ function getAllClubsInfo($studentLevel, $studentRoom, $pdo) {
 }
 
 function getMyClubs($teacherName, $pdo) {
+    // Club-admin privileges are tied to the account username, not the
+    // teacher display name, which may be changed by an administrator.
+    if (checkIfClubAdmin($teacherName, $pdo)) {
+        return array_map('trim', $pdo->query('SELECT name FROM clubs ORDER BY name ASC')->fetchAll(PDO::FETCH_COLUMN));
+    }
     $stmt = $pdo->prepare("SELECT name FROM clubs WHERE teacher LIKE ?");
     $stmt->execute(['%' . $teacherName . '%']);
     
@@ -3808,8 +3813,19 @@ function getTeacherAdminRoles($pdo) {
 
 function checkIfClubAdmin($username, $pdo) {
     if (!$username) return false;
+    $candidate = trim((string)$username);
+    $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
+    $sessionName = trim((string)($_SESSION['teacher_name'] ?? ''));
+    if ($sessionUsername !== '' && ($candidate === $sessionName || $candidate === $sessionUsername)) {
+        $candidate = $sessionUsername;
+    } else {
+        $resolve = $pdo->prepare('SELECT username FROM users WHERE username = ? OR name = ? LIMIT 1');
+        $resolve->execute([$candidate, $candidate]);
+        $candidate = trim((string)$resolve->fetchColumn());
+    }
+    if ($candidate === '') return false;
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM club_admins WHERE username = ?");
-    $stmt->execute([trim($username)]);
+    $stmt->execute([$candidate]);
     return ($stmt->fetchColumn() > 0);
 }
 
@@ -3979,7 +3995,8 @@ function removeStudentFromClub($clubName, $stuId, $teacherName, $pdo) {
         $teachers = $stmtClub->fetchColumn();
         
         $isAuthorized = ($teachers && strpos($teachers, $teacherName) !== false);
-        $isAdmin = checkIfClubAdmin($teacherName, $pdo);
+        $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
+        $isAdmin = checkIfClubAdmin($sessionUsername !== '' ? $sessionUsername : $teacherName, $pdo);
         
         if (!$isAuthorized && !$isAdmin) {
             return ['success' => false, 'message' => 'คุณไม่มีสิทธิ์จัดการสมาชิกในชุมนุมนี้'];
