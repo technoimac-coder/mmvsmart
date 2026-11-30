@@ -1436,6 +1436,15 @@
             <div class="alert alert-info text-center fw-bold shadow-sm" style="background-color:#cff4fc; border-color:#b6effb; color:#055160;">
               👑 โหมดผู้ดูแลระบบชุมนุม (ตรวจสอบภาพรวมและพิมพ์รายงาน)
             </div>
+            <div class="card p-3 shadow-sm border-0 mt-3" style="border-top: 4px solid #198754 !important;">
+              <h6 class="text-success fw-bold mb-2">✏️ แก้ไขชื่อครูที่ปรึกษา</h6>
+              <small class="text-muted d-block mb-3">แก้ไขชื่อในบัญชีครูและปรับชื่อครูในชุมนุมที่เกี่ยวข้องให้อัตโนมัติ</small>
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-5"><label class="form-label small fw-bold">เลือกครู</label><select id="clubAdminTeacherSelect" class="form-select"><option value="">-- เลือกครู --</option></select></div>
+                <div class="col-12 col-md-5"><label class="form-label small fw-bold">ชื่อ-นามสกุลใหม่</label><input id="clubAdminTeacherNewName" class="form-control" placeholder="ชื่อ-นามสกุลใหม่"></div>
+                <div class="col-12 col-md-2"><button class="btn btn-success w-100 fw-bold" onclick="clubAdminUpdateTeacherName()">บันทึกชื่อ</button></div>
+              </div>
+            </div>
             <!-- กล่องควบคุม เปิด-ปิด ระบบให้ครูสร้างชุมนุมใหม่ -->
             <div class="card p-3 shadow-sm border-0 mt-3" style="border-top: 4px solid #6f42c1 !important;">
               <div class="d-flex justify-content-between align-items-center">
@@ -3566,6 +3575,7 @@
       }
       
       if(tab === 'clubadmin') { 
+        loadClubAdminTeachers();
         loadAllClubsForAdminSelect(); 
         loadClubsTable(); 
         checkClubCreationSystem();
@@ -5851,6 +5861,37 @@ function loadTeachersForClub() {
           tbody.innerHTML = students.map(s => `<tr><td class="text-center">${s.level}/${s.room}</td><td class="text-center">${s.id}</td><td style="text-align:left;">${s.name}</td></tr>`).join(''); 
         }
       }).getStudentsWithoutClub();
+    }
+
+    function loadClubAdminTeachers() {
+      const select = document.getElementById('clubAdminTeacherSelect');
+      if (!select) return;
+      google.script.run.withSuccessHandler(list => {
+        select.innerHTML = '<option value="">-- เลือกครู --</option>';
+        (list || []).forEach(item => {
+          const match = String(item).match(/^(.*) \(([^()]+)\)$/);
+          if (!match) return;
+          const option = document.createElement('option');
+          option.value = match[2]; option.textContent = match[1] + ' (' + match[2] + ')';
+          option.dataset.name = match[1]; select.appendChild(option);
+        });
+      }).withFailureHandler(err => Swal.fire('โหลดรายชื่อไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาด', 'error')).getAllTeachersData();
+    }
+
+    function clubAdminUpdateTeacherName() {
+      const select = document.getElementById('clubAdminTeacherSelect');
+      const newName = document.getElementById('clubAdminTeacherNewName').value.trim();
+      const username = select?.value || '';
+      if (!username || !newName) return Swal.fire('ข้อมูลไม่ครบ', 'กรุณาเลือกครูและกรอกชื่อใหม่', 'warning');
+      Swal.fire({title:'ยืนยันแก้ไขชื่อครู?', text:'ระบบจะปรับชื่อครูในชุมนุมที่เกี่ยวข้องด้วย', icon:'question', showCancelButton:true, confirmButtonText:'บันทึก', cancelButtonText:'ยกเลิก'}).then(result => {
+        if (!result.isConfirmed) return;
+        google.script.run.withSuccessHandler(res => {
+          if (!res || res.success === false) return Swal.fire('แก้ไขไม่สำเร็จ', res?.message || 'เกิดข้อผิดพลาด', 'error');
+          document.getElementById('clubAdminTeacherNewName').value = '';
+          Swal.fire('บันทึกสำเร็จ', res.message, 'success');
+          loadClubsTable(); loadClubAdminTeachers();
+        }).withFailureHandler(err => Swal.fire('แก้ไขไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาด', 'error')).clubAdminUpdateTeacherName(username, newName);
+      });
     }
 
     function loadAllClubsForAdminSelect() {

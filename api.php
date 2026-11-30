@@ -385,6 +385,9 @@ function routeAction($action, $args, $pdo) {
             
         case 'getAllTeachersData':
             return getAllTeachersData($pdo);
+
+        case 'clubAdminUpdateTeacherName':
+            return clubAdminUpdateTeacherName($args[0], $args[1], $pdo);
             
         case 'addStudentToClubManual':
             return addStudentToClubManual($args[0], $args[1], $args[2], $pdo);
@@ -3958,6 +3961,36 @@ function getAllTeachersData($pdo) {
         $list[] = trim($row['name']) . " (" . trim($row['username']) . ")";
     }
     return $list;
+}
+
+function clubAdminUpdateTeacherName($username, $newName, $pdo) {
+    $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
+    if ($sessionUsername === '' || !checkIfClubAdmin($sessionUsername, $pdo)) {
+        throw new RuntimeException('เฉพาะผู้ดูแลระบบชุมนุมเท่านั้นที่แก้ไขชื่อครูได้');
+    }
+    $username = trim((string)$username);
+    $newName = trim((string)$newName);
+    if ($username === '' || $newName === '' || mb_strlen($newName, 'UTF-8') > 150) {
+        throw new InvalidArgumentException('กรุณาระบุชื่อครูให้ถูกต้อง');
+    }
+    $stmt = $pdo->prepare('SELECT name FROM users WHERE username = ? LIMIT 1');
+    $stmt->execute([$username]);
+    $oldName = trim((string)$stmt->fetchColumn());
+    if ($oldName === '') throw new InvalidArgumentException('ไม่พบบัญชีครูที่เลือก');
+    $pdo->beginTransaction();
+    try {
+        $update = $pdo->prepare('UPDATE users SET name = ? WHERE username = ?');
+        $update->execute([$newName, $username]);
+        if ($oldName !== $newName) {
+            $clubs = $pdo->prepare('UPDATE clubs SET teacher = REPLACE(teacher, ?, ?) WHERE teacher LIKE ?');
+            $clubs->execute([$oldName, $newName, '%' . $oldName . '%']);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    return ['success' => true, 'message' => 'แก้ไขชื่อครูและข้อมูลชุมนุมที่เกี่ยวข้องเรียบร้อยแล้ว'];
 }
 
 function addStudentToClubManual($clubName, $stuId, $teacherName, $pdo) {
