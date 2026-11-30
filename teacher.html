@@ -6429,7 +6429,7 @@ function loadTeachersForClub() {
           return `
           <tr>
             <td style="font-size:0.9rem; font-weight:bold; text-align:left;">${c.name}</td>
-            <td style="font-size:0.85rem;" class="text-center">${c.teacher}</td>
+            <td style="font-size:0.85rem;" class="text-center">${c.teacher}<br><button class="btn btn-sm btn-outline-primary mt-1" onclick="editClubTeacherName('${encodeURIComponent(c.name)}','${encodeURIComponent(c.teacher || '')}')">แก้ชื่อครู</button></td>
             <td style="font-size:0.85rem;" class="text-center">${c.targetClasses}</td>
             <td class="text-center fw-bold ${c.currentMembers >= c.limit ? 'text-danger' : 'text-success'}">
               ${c.currentMembers} / ${c.limit}
@@ -6442,6 +6442,15 @@ function loadTeachersForClub() {
           </tr>`;
         }).join('');
       }).getAllClubsInfoWithStatus();
+    }
+
+    function editClubTeacherName(encodedClub, encodedTeacher) {
+      const clubName = decodeURIComponent(encodedClub || '');
+      const currentTeacher = decodeURIComponent(encodedTeacher || '');
+      Swal.fire({title:'แก้ไขชื่อครูที่ปรึกษา', input:'text', inputValue:currentTeacher, inputLabel:'ชื่อ-นามสกุลใหม่', showCancelButton:true, confirmButtonText:'บันทึก', cancelButtonText:'ยกเลิก', inputValidator:value => !String(value || '').trim() ? 'กรุณากรอกชื่อครู' : undefined}).then(result => {
+        if (!result.isConfirmed) return;
+        google.script.run.withSuccessHandler(res => { if (!res || res.success === false) return Swal.fire('แก้ไขไม่สำเร็จ', res?.message || 'เกิดข้อผิดพลาด', 'error'); Swal.fire('บันทึกสำเร็จ', res.message, 'success'); loadClubsTable(); }).withFailureHandler(err => Swal.fire('แก้ไขไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาด', 'error')).updateClubTeacherName(clubName, String(result.value).trim());
+      });
     }
 
     // ฟังก์ชันเปลี่ยนสถานะ เปิด/ปิด ชุมนุม

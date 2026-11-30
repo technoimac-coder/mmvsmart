@@ -363,6 +363,9 @@ function routeAction($action, $args, $pdo) {
             
         case 'deleteClubByAdmin':
             return deleteClubByAdmin($args[0], $pdo);
+
+        case 'updateClubTeacherName':
+            return updateClubTeacherName($args[0], $args[1], $pdo);
             
         case 'checkIfClubAdmin':
             return checkIfClubAdmin($args[0], $pdo);
@@ -3867,6 +3870,25 @@ function getAllClubsInfoWithStatus($pdo) {
     } catch (Exception $e) {
         return [];
     }
+}
+
+function updateClubTeacherName($clubName, $newTeacherName, $pdo) {
+    $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
+    if ($sessionUsername === '' || !checkIfClubAdmin($sessionUsername, $pdo)) {
+        throw new RuntimeException('เฉพาะผู้ดูแลระบบชุมนุมเท่านั้นที่แก้ไขชื่อครูได้');
+    }
+    $clubName = trim((string)$clubName);
+    $newTeacherName = trim((string)$newTeacherName);
+    if ($clubName === '' || $newTeacherName === '' || mb_strlen($newTeacherName, 'UTF-8') > 150) {
+        throw new InvalidArgumentException('กรุณาระบุชื่อครูให้ถูกต้อง');
+    }
+    $stmt = $pdo->prepare('UPDATE clubs SET teacher = ? WHERE name = ?');
+    $stmt->execute([$newTeacherName, $clubName]);
+    if ($stmt->rowCount() === 0) {
+        $check = $pdo->prepare('SELECT COUNT(*) FROM clubs WHERE name = ?'); $check->execute([$clubName]);
+        if ((int)$check->fetchColumn() === 0) throw new InvalidArgumentException('ไม่พบชุมนุมที่เลือก');
+    }
+    return ['success' => true, 'message' => 'แก้ไขชื่อครูในชุมนุมเรียบร้อยแล้ว'];
 }
 
 function toggleClubStatus($clubKey, $currentStatus, $pdo) {
