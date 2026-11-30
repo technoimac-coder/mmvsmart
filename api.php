@@ -3166,11 +3166,19 @@ function getAllClubsInfo($studentLevel, $studentRoom, $pdo) {
 function getMyClubs($teacherName, $pdo) {
     // Club-admin privileges are tied to the account username, not the
     // teacher display name, which may be changed by an administrator.
-    if (checkIfClubAdmin($teacherName, $pdo)) {
+    $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
+    $currentTeacherName = trim((string)$teacherName);
+    if ($sessionUsername !== '') {
+        $currentNameStmt = $pdo->prepare('SELECT name FROM users WHERE username = ? LIMIT 1');
+        $currentNameStmt->execute([$sessionUsername]);
+        $dbName = trim((string)$currentNameStmt->fetchColumn());
+        if ($dbName !== '') $currentTeacherName = $dbName;
+    }
+    if (checkIfClubAdmin($sessionUsername !== '' ? $sessionUsername : $currentTeacherName, $pdo)) {
         return array_map('trim', $pdo->query('SELECT name FROM clubs ORDER BY name ASC')->fetchAll(PDO::FETCH_COLUMN));
     }
     $stmt = $pdo->prepare("SELECT name FROM clubs WHERE teacher LIKE ?");
-    $stmt->execute(['%' . $teacherName . '%']);
+    $stmt->execute(['%' . $currentTeacherName . '%']);
     
     $myClubs = [];
     while ($row = $stmt->fetch()) {
