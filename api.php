@@ -839,6 +839,21 @@ function restoreRememberLogin($pdo) {
         $a = $pdo->prepare('SELECT COUNT(*) FROM activity_admins WHERE username = ?'); $a->execute([$username]);
         $_SESSION['is_activity_admin'] = ((int)$a->fetchColumn() > 0);
     } catch (Throwable $e) { /* schema is created lazily */ }
+
+    // Some hosts purge PHP session files every night even when
+    // session.gc_maxlifetime is larger. Keep the remember token rolling so
+    // opening the site each day never forces a new login.
+    try {
+        $newExpiry = date('Y-m-d H:i:s', time() + 2592000);
+        $pdo->prepare('UPDATE teacher_login_tokens SET expires_at = ? WHERE token_hash = ?')->execute([$newExpiry, $hash]);
+        setcookie('mmv_remember', (string)$_COOKIE['mmv_remember'], [
+            'expires' => time() + 2592000,
+            'path' => '/',
+            'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]);
+    } catch (Throwable $e) { /* normal session remains usable */ }
 }
 
 /**
