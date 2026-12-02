@@ -599,6 +599,20 @@
     }
     #advisorActivityReportCard { min-width: 0; }
     #advisorActivityReportScroll { width: 100%; max-width: 100%; overflow: auto !important; touch-action: pan-x pan-y; }
+    #individualReportScroll { max-width: 100%; overflow: auto !important; }
+    #tableIndividual { table-layout: fixed !important; min-width: 24rem; }
+    #tableIndividual th, #tableIndividual td {
+      white-space: nowrap !important;
+      word-break: normal;
+      overflow-wrap: normal;
+      vertical-align: middle;
+    }
+    #tableIndividual th { width: 9%; }
+    #tableIndividual th:nth-child(2) { width: 46%; }
+    #tableIndividual tbody td:nth-child(2) {
+      white-space: normal !important;
+      overflow-wrap: break-word;
+    }
     
     /* Clean Solid Soft Thematic Table Headers (No Gradients) */
     #dashDeductTable thead th, #tableAdminDeductLog thead th { 
@@ -1136,7 +1150,7 @@
                 <div class="col-6"><button class="btn btn-success w-100 fw-bold shadow-sm" id="btnIndvPDF" onclick="downloadIndividualPDF()">📄 ออก PDF</button></div>
                 <div class="col-6"><button class="btn btn-outline-success w-100 fw-bold shadow-sm" id="btnIndvExcel" onclick="downloadIndividualExcel()">📊 ออก Excel</button></div>
               </div>
-              <div class="card p-2 shadow-sm mb-4"><div class="table-container"><table class="table table-bordered table-sm mb-0" id="tableIndividual"><thead style="background-color: #f3e5f5;"><tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-สกุล</th><th>มา</th><th>ลา<br>กิจ</th><th>ลา<br>ป่วย</th><th>สาย</th><th>ขาด</th></tr></thead><tbody></tbody></table></div></div>
+              <div class="card p-2 shadow-sm mb-4"><div class="table-container" id="individualReportScroll" tabindex="0" role="region" aria-label="ตารางสรุปรายบุคคล"><table class="table table-bordered table-sm mb-0" id="tableIndividual"><thead style="background-color: #f3e5f5;"><tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-สกุล</th><th>มา</th><th>ลากิจ</th><th>ลาป่วย</th><th>สาย</th><th>ขาด</th></tr></thead><tbody></tbody></table></div></div>
             </div>
           </div>
 
