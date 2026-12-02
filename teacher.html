@@ -583,6 +583,21 @@
     #adminActivityReportTable th, #adminActivityReportTable td { min-width: 78px; white-space: normal; word-break: normal; overflow-wrap: break-word; }
     #adminActivityReportTable th:nth-child(3), #adminActivityReportTable td:nth-child(3) { min-width: 180px; }
     #adminActivityReportTable .activity-report-head { min-width: 150px; max-width: 190px; line-height: 1.25; }
+    #advisorActivityReportTable { table-layout: auto !important; width: 100% !important; }
+    #advisorActivityReportTable th, #advisorActivityReportTable td {
+      padding-inline: .5rem !important;
+      white-space: nowrap !important;
+      word-break: normal;
+      overflow-wrap: normal;
+    }
+    #advisorActivityReportTable th:nth-child(3), #advisorActivityReportTable td:nth-child(3) { min-width: 11rem; }
+    #advisorActivityReportTable .activity-report-head {
+      min-width: 9.5rem;
+      max-width: 12rem;
+      white-space: normal !important;
+      overflow-wrap: break-word;
+    }
+    #advisorActivityReportCard .table-responsive { max-width: 100%; overflow: auto; }
     
     /* Clean Solid Soft Thematic Table Headers (No Gradients) */
     #dashDeductTable thead th, #tableAdminDeductLog thead th { 
@@ -5013,8 +5028,7 @@ function loadTeachersForClub() {
         document.getElementById('btnExportAdminActivityExcel').disabled = false;
         const activities = res.activities || [];
         const students = res.students || [];
-        const reportHead = document.querySelector('#adminActivityReportTable thead tr');
-        if (reportHead) reportHead.innerHTML = `<th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th>${activities.map((item, index) => `<th class="activity-report-head">${index + 1}. ${activityEscape(item.name)}<br><small>${activityEscape(item.activityDate)}</small></th>`).join('')}<th>เข้าร่วม</th><th>ลา</th><th>ไม่เข้าร่วม</th><th>ยังไม่เช็ก</th><th>ร้อยละ</th><th>ผล</th>`;
+        renderActivityReportHead('adminActivityReportTable', activities);
         summary.className = 'alert alert-info border py-2 mb-2';
         summary.innerHTML = `<b>ปี ${activityEscape(res.academicYear)} ภาคเรียนที่ ${Number(res.semester)}</b> · <b>${activityEscape(res.level)}/${activityEscape(res.room)}</b> · กิจกรรมทั้งหมด <b>${Number(res.activities?.length || 0)}</b> รายการ · นักเรียน <b>${Number(res.students?.length || 0)} คน</b> · เกณฑ์ผ่าน ${Number(res.passThreshold || 80)}%`;
         activityList.innerHTML = activities.length
@@ -5148,6 +5162,14 @@ function loadTeachersForClub() {
       if (activityId && level && room) loadActivityStudents();
     }
 
+    function renderActivityReportHead(tableId, activities) {
+      const headings = activities.map((item, index) =>
+        `<th scope="col" class="activity-report-head">${index + 1}. ${activityEscape(item.name)}<br><small>${activityEscape(item.activityDate)}</small></th>`
+      ).join('');
+      document.querySelector(`#${tableId} thead tr`).innerHTML =
+        `<th scope="col">เลขที่</th><th scope="col">รหัส</th><th scope="col">ชื่อ-นามสกุล</th>${headings}<th scope="col">เข้าร่วม</th><th scope="col">ลา</th><th scope="col">ไม่เข้าร่วม</th><th scope="col">ยังไม่เช็ก</th><th scope="col">ร้อยละ</th><th scope="col">ผล</th>`;
+    }
+
     function loadAdvisorActivityReport() {
       const level = document.getElementById('activityLevel').value;
       const room = document.getElementById('activityRoom').value;
@@ -5166,6 +5188,7 @@ function loadTeachersForClub() {
       summary.className = 'alert alert-light border py-2 mb-2';
       summary.textContent = 'กำลังคำนวณรายงานกิจกรรม...';
       activityList.innerHTML = '';
+      renderActivityReportHead('advisorActivityReportTable', []);
       tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm me-1"></span>กำลังโหลด...</td></tr>';
       google.script.run.withSuccessHandler(res => {
         button.disabled = false;
@@ -5177,6 +5200,7 @@ function loadTeachersForClub() {
         activityList.innerHTML = activities.length
           ? `<div class="small fw-bold mb-2">รายชื่อกิจกรรมทั้งหมด</div><div class="d-flex flex-wrap gap-1">${activities.map((item, index) => `<span class="badge text-bg-light border text-dark text-wrap text-start">${index + 1}. ${activityEscape(item.name)} (${activityEscape(item.activityDate)})</span>`).join('')}</div>`
           : '<div class="alert alert-warning py-2 mb-0">ยังไม่มีกิจกรรมสำหรับห้องนี้</div>';
+        renderActivityReportHead('advisorActivityReportTable', activities);
         tbody.innerHTML = renderActivitySummaryRows(res);
       }).withFailureHandler(err => {
         button.disabled = false;
