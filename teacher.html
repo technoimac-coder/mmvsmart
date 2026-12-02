@@ -1081,10 +1081,6 @@
               </div>
               <div id="advisorActivityReportSummary" class="alert alert-light border py-2 mb-2">รอข้อมูลสิทธิ์ห้องที่ปรึกษา</div>
               <div id="advisorActivityReportList" class="mb-3"></div>
-              <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-                <button type="button" class="btn btn-sm btn-outline-primary" aria-controls="advisorActivityReportScroll" onclick="scrollAdvisorActivityReport(-1)">← เลื่อนซ้าย</button>
-                <button type="button" class="btn btn-sm btn-outline-primary" aria-controls="advisorActivityReportScroll" onclick="scrollAdvisorActivityReport(1)">เลื่อนขวา →</button>
-              </div>
               <div id="advisorActivityReportScroll" class="table-responsive" style="max-height:480px;" tabindex="0" role="region" aria-label="ตารางรายงานกิจกรรมรายห้อง">
                 <table class="table table-sm table-bordered table-hover align-middle mb-0" id="advisorActivityReportTable">
                   <thead class="table-primary position-sticky top-0"><tr><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เข้าร่วม</th><th>ลา</th><th>ไม่เข้าร่วม</th><th>ยังไม่เช็ก</th><th>%</th><th>ผล</th></tr></thead>
@@ -5173,11 +5169,6 @@ function loadTeachersForClub() {
       ).join('');
       document.querySelector(`#${tableId} thead tr`).innerHTML =
         `<th scope="col">เลขที่</th><th scope="col">รหัส</th><th scope="col">ชื่อ-นามสกุล</th>${headings}<th scope="col">เข้าร่วม</th><th scope="col">ลา</th><th scope="col">ไม่เข้าร่วม</th><th scope="col">ยังไม่เช็ก</th><th scope="col">ร้อยละ</th><th scope="col">ผล</th>`;
-    }
-
-    function scrollAdvisorActivityReport(direction) {
-      const viewport = document.getElementById('advisorActivityReportScroll');
-      viewport.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: 'auto' });
     }
 
     function loadAdvisorActivityReport() {
