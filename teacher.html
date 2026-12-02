@@ -583,7 +583,7 @@
     #adminActivityReportTable th, #adminActivityReportTable td { min-width: 78px; white-space: normal; word-break: normal; overflow-wrap: break-word; }
     #adminActivityReportTable th:nth-child(3), #adminActivityReportTable td:nth-child(3) { min-width: 180px; }
     #adminActivityReportTable .activity-report-head { min-width: 150px; max-width: 190px; line-height: 1.25; }
-    #advisorActivityReportTable { table-layout: auto !important; width: 100% !important; }
+    #advisorActivityReportTable { table-layout: auto !important; width: max-content !important; min-width: 100%; }
     #advisorActivityReportTable th, #advisorActivityReportTable td {
       padding-inline: .5rem !important;
       white-space: nowrap !important;
@@ -597,7 +597,8 @@
       white-space: normal !important;
       overflow-wrap: break-word;
     }
-    #advisorActivityReportCard .table-responsive { max-width: 100%; overflow: auto; }
+    #advisorActivityReportCard { min-width: 0; }
+    #advisorActivityReportScroll { width: 100%; max-width: 100%; overflow: auto !important; touch-action: pan-x pan-y; }
     
     /* Clean Solid Soft Thematic Table Headers (No Gradients) */
     #dashDeductTable thead th, #tableAdminDeductLog thead th { 
@@ -1080,7 +1081,11 @@
               </div>
               <div id="advisorActivityReportSummary" class="alert alert-light border py-2 mb-2">รอข้อมูลสิทธิ์ห้องที่ปรึกษา</div>
               <div id="advisorActivityReportList" class="mb-3"></div>
-              <div class="table-responsive" style="max-height:480px;">
+              <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" aria-controls="advisorActivityReportScroll" onclick="scrollAdvisorActivityReport(-1)">← เลื่อนซ้าย</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" aria-controls="advisorActivityReportScroll" onclick="scrollAdvisorActivityReport(1)">เลื่อนขวา →</button>
+              </div>
+              <div id="advisorActivityReportScroll" class="table-responsive" style="max-height:480px;" tabindex="0" role="region" aria-label="ตารางรายงานกิจกรรมรายห้อง">
                 <table class="table table-sm table-bordered table-hover align-middle mb-0" id="advisorActivityReportTable">
                   <thead class="table-primary position-sticky top-0"><tr><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เข้าร่วม</th><th>ลา</th><th>ไม่เข้าร่วม</th><th>ยังไม่เช็ก</th><th>%</th><th>ผล</th></tr></thead>
                   <tbody><tr><td colspan="9" class="text-center text-muted py-3">กดดูรายงานห้องนี้</td></tr></tbody>
@@ -5168,6 +5173,11 @@ function loadTeachersForClub() {
       ).join('');
       document.querySelector(`#${tableId} thead tr`).innerHTML =
         `<th scope="col">เลขที่</th><th scope="col">รหัส</th><th scope="col">ชื่อ-นามสกุล</th>${headings}<th scope="col">เข้าร่วม</th><th scope="col">ลา</th><th scope="col">ไม่เข้าร่วม</th><th scope="col">ยังไม่เช็ก</th><th scope="col">ร้อยละ</th><th scope="col">ผล</th>`;
+    }
+
+    function scrollAdvisorActivityReport(direction) {
+      const viewport = document.getElementById('advisorActivityReportScroll');
+      viewport.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: 'auto' });
     }
 
     function loadAdvisorActivityReport() {
