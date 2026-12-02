@@ -3185,25 +3185,21 @@ function getAllClubsInfo($studentLevel, $studentRoom, $pdo) {
 }
 
 function getMyClubs($teacherName, $pdo) {
-    // Club-admin privileges are tied to the account username, not the
-    // teacher display name, which may be changed by an administrator.
     $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
-    $currentTeacherName = trim((string)$teacherName);
-    if ($sessionUsername !== '') {
-        $currentNameStmt = $pdo->prepare('SELECT name FROM users WHERE username = ? LIMIT 1');
-        $currentNameStmt->execute([$sessionUsername]);
-        $dbName = trim((string)$currentNameStmt->fetchColumn());
-        if ($dbName !== '') $currentTeacherName = $dbName;
-    }
-    if (checkIfClubAdmin($sessionUsername !== '' ? $sessionUsername : $currentTeacherName, $pdo)) {
-        return array_map('trim', $pdo->query('SELECT name FROM clubs ORDER BY name ASC')->fetchAll(PDO::FETCH_COLUMN));
-    }
-    $stmt = $pdo->prepare("SELECT name FROM clubs WHERE teacher LIKE ?");
-    $stmt->execute(['%' . $currentTeacherName . '%']);
+    if ($sessionUsername === '') return [];
+
+    $currentNameStmt = $pdo->prepare('SELECT name FROM users WHERE username = ? LIMIT 1');
+    $currentNameStmt->execute([$sessionUsername]);
+    $currentTeacherName = trim((string)$currentNameStmt->fetchColumn());
+    if ($currentTeacherName === '') return [];
     
+    $stmt = $pdo->query('SELECT name, teacher FROM clubs ORDER BY name ASC');
     $myClubs = [];
     while ($row = $stmt->fetch()) {
-        $myClubs[] = trim($row['name']);
+        $advisors = array_map('trim', explode(',', (string)$row['teacher']));
+        if (in_array($currentTeacherName, $advisors, true)) {
+            $myClubs[] = trim($row['name']);
+        }
     }
     return $myClubs;
 }
