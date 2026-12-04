@@ -1390,6 +1390,7 @@
               
               <div class="row g-2 mb-3">
                 <div class="col-12 col-md-6">
+                   <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick="editOwnClub()">แก้ไขข้อมูลชุมนุมที่เลือก</button>
                    <select id="manageClubSelect" class="form-select border-warning" onchange="loadManageClubMembersTable(this.value)">
                       <option value="">-- กำลังโหลดชุมนุมของคุณ... --</option>
                    </select>
@@ -6328,6 +6329,54 @@ function loadTeachersForClub() {
     }
 
     // 4. โหลดตารางจัดการสมาชิกในชุมนุม
+    function editOwnClub() {
+      const clubName = document.getElementById('manageClubSelect').value;
+      if (!clubName) return Swal.fire('กรุณาเลือกชุมนุมก่อน', '', 'info');
+      const showError = error => Swal.fire('แก้ไขข้อมูลชุมนุมไม่สำเร็จ', error?.message || '', 'warning');
+      google.script.run.withFailureHandler(showError).withSuccessHandler(club => {
+        if (!club?.success) return showError(club);
+        Swal.fire({
+          title: 'แก้ไขข้อมูลชุมนุม',
+          html: `<div class="text-start">
+            <label for="editOwnClubName">ชื่อชุมนุม</label>
+            <input id="editOwnClubName" class="form-control mb-2" value="${activityEscape(club.name)}">
+            <label for="editOwnClubLocation">สถานที่</label>
+            <input id="editOwnClubLocation" class="form-control mb-2" value="${activityEscape(club.location || '')}">
+            <label for="editOwnClubLimit">จำนวนที่รับ</label>
+            <input id="editOwnClubLimit" class="form-control" type="number" min="1" step="1" value="${Number(club.limit)}">
+          </div>`,
+          showCancelButton: true,
+          showLoaderOnConfirm: true,
+          allowOutsideClick: () => !Swal.isLoading(),
+          confirmButtonText: 'บันทึก',
+          cancelButtonText: 'ยกเลิก',
+          preConfirm: () => {
+            const popup = Swal.getPopup();
+            const details = {
+              name: popup.querySelector('#editOwnClubName').value.trim(),
+              location: popup.querySelector('#editOwnClubLocation').value.trim(),
+              limit: popup.querySelector('#editOwnClubLimit').valueAsNumber
+            };
+            if (!details.name || !Number.isInteger(details.limit) || details.limit < 1) {
+              Swal.showValidationMessage('กรุณาระบุชื่อและจำนวนที่รับเป็นจำนวนเต็มมากกว่า 0');
+              return false;
+            }
+            return new Promise(resolve => {
+              const finish = res => {
+                if (!res?.success) Swal.showValidationMessage(res?.message || 'บันทึกไม่สำเร็จ');
+                resolve(Boolean(res?.success));
+              };
+              google.script.run.withFailureHandler(finish).withSuccessHandler(finish).updateOwnClub(clubName, details);
+            });
+          }
+        }).then(result => {
+          if (!result.isConfirmed) return;
+          switchTab('club');
+          Swal.fire('บันทึกข้อมูลชุมนุมแล้ว', '', 'success');
+        });
+      }).getOwnClubDetails(clubName);
+    }
+
     function loadManageClubMembersTable(clubName) {
       const container = document.getElementById('manageMembersTableContainer');
       const addBox = document.getElementById('addMemberBox'); // เพิ่มตัวแปรดึงกล่องเพิ่มนักเรียน

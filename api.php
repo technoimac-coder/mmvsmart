@@ -307,6 +307,10 @@ function routeAction($action, $args, $pdo) {
         case 'getAllClubsInfo':
             return getAllClubsInfo($args[0], $args[1], $pdo);
             
+        case 'getOwnClubDetails':
+            return ownClubDetails($args[0] ?? '', $pdo);
+        case 'updateOwnClub':
+            return updateOwnClub($args[0] ?? '', $args[1] ?? [], $pdo);
         case 'getMyClubs':
             return getMyClubs($args[0], $pdo);
             
@@ -3202,6 +3206,62 @@ function getMyClubs($teacherName, $pdo) {
         }
     }
     return $myClubs;
+}
+
+function ownClubDetails($clubName, $pdo, $lock = false) {
+    requireTeacherSession();
+    $account = $pdo->prepare('SELECT name FROM users WHERE username = ?');
+    $account->execute([$_SESSION['username']]);
+    $teacher = trim((string)$account->fetchColumn());
+    $stmt = $pdo->prepare('SELECT name, teacher, location, limit_seats FROM clubs WHERE name = ?' . ($lock ? ' FOR UPDATE' : ''));
+    $stmt->execute([$clubName]);
+    $club = $stmt->fetch();
+    if (!$club || $teacher === '' || !in_array($teacher, array_map('trim', explode(',', $club['teacher'])), true)) {
+        throw new RuntimeException('แก้ไขได้เฉพาะชุมนุมที่คุณเป็นครูที่ปรึกษา');
+    }
+    return ['success' => true, 'name' => $club['name'], 'location' => $club['location'], 'limit' => (int)$club['limit_seats']];
+}
+
+function updateOwnClub($clubName, $details, $pdo) {
+    $name = trim((string)($details['name'] ?? ''));
+    $location = trim((string)($details['location'] ?? ''));
+    $limit = filter_var($details['limit'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($name === '' || $limit === false) {
+        return ['success' => false, 'message' => 'กรุณาระบุชื่อและจำนวนที่รับเป็นจำนวนเต็มมากกว่า 0'];
+    }
+    if (strpbrk($name, "<>\"'\\&") !== false || strpbrk($location, "<>") !== false) {
+        return ['success' => false, 'message' => 'ชื่อชุมนุมหรือสถานที่มีอักขระพิเศษที่ระบบไม่รองรับ'];
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $club = ownClubDetails($clubName, $pdo, true);
+        $oldName = $club['name'];
+        $duplicate = $pdo->prepare('SELECT 1 FROM clubs WHERE name = ? AND name <> ?');
+        $duplicate->execute([$name, $oldName]);
+        if ($duplicate->fetchColumn()) throw new RuntimeException('มีชื่อชุมนุมนี้อยู่แล้ว');
+
+        $count = $pdo->prepare('SELECT COUNT(*) FROM club_members WHERE club_name = ?');
+        $count->execute([$oldName]);
+        if ($limit < (int)$count->fetchColumn() && $limit < $club['limit']) {
+            throw new RuntimeException('ลดจำนวนรับต่ำกว่าจำนวนสมาชิกปัจจุบันไม่ได้');
+        }
+
+        $pdo->prepare('UPDATE clubs SET name = ?, location = ?, limit_seats = ? WHERE name = ?')
+            ->execute([$name, $location, $limit, $oldName]);
+        if ($name !== $oldName) {
+            $pdo->prepare('UPDATE club_members SET club_name = ? WHERE club_name = ?')->execute([$name, $oldName]);
+            $pdo->prepare('UPDATE club_attendance SET club_name = ? WHERE club_name = ?')->execute([$name, $oldName]);
+        }
+        $pdo->commit();
+        return ['success' => true];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($e instanceof PDOException) {
+            return ['success' => false, 'message' => 'บันทึกข้อมูลชุมนุมไม่สำเร็จ กรุณาตรวจชื่อและลองอีกครั้ง'];
+        }
+        throw $e;
+    }
 }
 
 function getClubMembers($clubName, $pdo) {
