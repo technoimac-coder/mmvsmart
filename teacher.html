@@ -1555,7 +1555,7 @@
                   <button class="btn text-white w-100 fw-bold" style="background-color: #6f42c1;" onclick="fetchAdminClubMembers()">🔍 ค้นหา</button>
                 </div>
                 <div class="col-4 col-md-2">
-                  <button class="btn btn-outline-danger w-100 fw-bold" onclick="exportAdminClubMembers('pdf')">📄 PDF</button>
+                  <button class="btn btn-outline-danger w-100 fw-bold" onclick="exportAdminClubMembers('pdf', this)">📄 เปิด PDF</button>
                 </div>
                 <div class="col-4 col-md-2">
                   <button class="btn btn-outline-success w-100 fw-bold" onclick="exportAdminClubMembers('excel')">📊 Excel</button>
@@ -6062,7 +6062,7 @@ function loadTeachersForClub() {
       }
     }
 
-    function exportAdminClubMembers(format) {
+    function exportAdminClubMembers(format, btn) {
       const clubName = document.getElementById('adminSearchClubSelect').value;
       if (!clubName) {
         Swal.fire('แจ้งเตือน', 'กรุณาเลือกชุมนุมก่อนครับ', 'warning');
@@ -6070,25 +6070,44 @@ function loadTeachersForClub() {
       }
 
       if (format === 'pdf') {
-        const btn = event && event.target ? event.target : document.querySelector("button[onclick*=\"exportAdminClubMembers('pdf')\"]");
-        const originalText = btn ? btn.innerText : "📄 PDF";
-        if (btn) { btn.innerText = "กำลังสร้าง..."; btn.disabled = true; }
+        const preview = window.open('about:blank', '_blank');
+        if (!preview) {
+          Swal.fire('เปิดแท็บ PDF ไม่ได้', 'กรุณาอนุญาตให้เว็บไซต์เปิดหน้าต่างใหม่ แล้วกดเปิด PDF อีกครั้ง', 'warning');
+          return;
+        }
+        preview.opener = null;
+        preview.document.body.textContent = 'กำลังโหลดรายชื่อสมาชิกชุมนุม…';
+        const originalText = btn.innerText;
+        btn.innerText = 'กำลังสร้าง…';
+        btn.disabled = true;
 
+        const resetButton = () => {
+          btn.innerText = originalText;
+          btn.disabled = false;
+        };
+        const showError = message => {
+          resetButton();
+          if (!preview.closed) preview.close();
+          Swal.fire('เปิดรายงาน PDF ไม่สำเร็จ', message, 'warning');
+        };
         google.script.run.withSuccessHandler(res => {
-          if (btn) { btn.innerText = originalText; btn.disabled = false; }
-          if (res.error) {
-            Swal.fire('แจ้งเตือน', res.error, 'info');
-            return;
+          resetButton();
+          if (preview.closed) return;
+          if (!res?.pdfBase64) return showError(res?.error || res?.message || 'ระบบไม่ได้ส่งไฟล์ PDF กลับมา');
+          try {
+            const bytes = Uint8Array.from(atob(res.pdfBase64), char => char.charCodeAt(0));
+            const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+            preview.location.replace(url);
+            const cleanup = window.setInterval(() => {
+              if (!preview.closed) return;
+              window.clearInterval(cleanup);
+              URL.revokeObjectURL(url);
+            }, 2000);
+          } catch {
+            showError('ไม่สามารถอ่านไฟล์ PDF ได้');
           }
-          if (res.pdfBase64) {
-            const link = document.createElement('a');
-            link.href = "data:application/pdf;base64," + res.pdfBase64;
-            link.download = res.filename;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-          }
-        }).generateAdminClubMembersPDF(clubName);
+        }).withFailureHandler(() => showError('โหลดรายชื่อสมาชิกไม่สำเร็จ กรุณาลองอีกครั้ง'))
+          .generateAdminClubMembersPDF(clubName);
 
       } else if (format === 'excel') {
         const table = document.getElementById('tableAdminClubMembers');
