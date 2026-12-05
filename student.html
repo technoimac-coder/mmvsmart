@@ -117,7 +117,7 @@
       <div class="mb-4">
         <label class="form-label small fw-bold">รหัสประจำตัวนักเรียน</label>
         <input type="text" id="stuId" class="form-control" inputmode="numeric" autocomplete="username">
-        <label for="stuPassword" class="form-label small fw-bold mt-3">รหัสผ่าน</label>
+        <label for="stuPassword" class="form-label small fw-bold mt-3">รหัสผ่าน (เลขบัตรประชาชน 13 หลัก)</label>
         <div class="input-group">
           <input type="password" id="stuPassword" class="form-control" inputmode="numeric" maxlength="13" autocomplete="current-password" onkeydown="if(event.key === 'Enter') searchStudent()">
           <button type="button" id="stuPasswordToggle" class="btn btn-outline-secondary px-3" aria-controls="stuPassword" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน" onclick="setStudentPasswordVisible(document.getElementById('stuPassword').type === 'password')">
