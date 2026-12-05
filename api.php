@@ -427,6 +427,7 @@ function routeAction($action, $args, $pdo) {
         case 'generateNoClubReportPDF':
             return generateNoClubReportPDF($pdo);
             
+        case 'getAdminClubMembersPrintPreview':
         case 'generateAdminClubMembersPDF':
             return generateAdminClubMembersPDF($args[0], $pdo);
             

@@ -6191,7 +6191,7 @@ function loadTeachersForClub() {
             showError('ไม่สามารถแสดงหน้ารายงานได้');
           }
         }).withFailureHandler(() => showError('โหลดรายชื่อสมาชิกไม่สำเร็จ กรุณาลองอีกครั้ง'))
-          .generateAdminClubMembersPDF(clubName);
+          .getAdminClubMembersPrintPreview(clubName);
 
       } else if (format === 'excel') {
         const table = document.getElementById('tableAdminClubMembers');
