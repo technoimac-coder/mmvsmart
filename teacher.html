@@ -1556,7 +1556,7 @@
                   <button class="btn text-white w-100 fw-bold" style="background-color: #6f42c1;" onclick="fetchAdminClubMembers()">🔍 ค้นหา</button>
                 </div>
                 <div class="col-4 col-md-2">
-                  <button class="btn btn-outline-danger w-100 fw-bold" onclick="exportAdminClubMembers('pdf', this)">📄 เปิด PDF</button>
+                  <button class="btn btn-outline-danger w-100 fw-bold" onclick="exportAdminClubMembers('pdf', this)">📄 ดาวน์โหลด PDF</button>
                 </div>
                 <div class="col-4 col-md-2">
                   <button class="btn btn-outline-success w-100 fw-bold" onclick="exportAdminClubMembers('excel')">📊 Excel</button>
@@ -6139,6 +6139,72 @@ function loadTeachersForClub() {
       }
     }
 
+    async function buildClubMembersPdf(clubName, report) {
+      await document.fonts?.ready;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1190;
+      canvas.height = 1684;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('เบราว์เซอร์ไม่รองรับการสร้างรายงาน');
+      const parts = ['%PDF-1.4\n'];
+      const offsets = [0];
+      let size = parts[0].length;
+      const append = part => {
+        parts.push(part);
+        size += typeof part === 'string' ? part.length : part.size;
+      };
+      const object = (id, body, binary) => {
+        offsets[id] = size;
+        append(id + ' 0 obj\n' + body);
+        if (binary) { append(binary); append('\nendstream'); }
+        append('\nendobj\n');
+      };
+      const pageCount = Math.ceil(report.students.length / 30);
+      object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      const pageIds = Array.from({ length: pageCount }, (_, page) => (3 + page * 3) + ' 0 R');
+      object(2, '<< /Type /Pages /Count ' + pageCount + ' /Kids [' + pageIds.join(' ') + '] >>');
+      const columns = [64, 246, 934, 1126];
+      for (let page = 0; page < pageCount; page++) {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#172243';
+        ctx.font = 'bold 34px Sarabun, Tahoma, sans-serif';
+        ctx.fillText('รายงานรายชื่อสมาชิกชุมนุม', 64, 110, 1062);
+        ctx.font = '26px Sarabun, Tahoma, sans-serif';
+        ctx.fillText('โรงเรียนมกุฎเมืองราชวิทยาลัย', 64, 153, 1062);
+        ctx.fillText('ชุมนุม: ' + clubName, 64, 195, 1062);
+        ctx.fillText('ครูที่ปรึกษา: ' + report.teacher, 64, 233, 1062);
+        const rows = [
+          ['รหัสนักเรียน', 'ชื่อ-สกุล', 'ชั้น/ห้อง'],
+          ...report.students.slice(page * 30, (page + 1) * 30)
+            .map(student => [student.id, student.name, student.level + '/' + student.room])
+        ];
+        rows.forEach((row, index) => {
+          const y = 265 + index * 42;
+          ctx.fillStyle = index === 0 ? '#e9eef9' : index % 2 ? '#fff' : '#f5f7fc';
+          ctx.fillRect(columns[0], y, columns[3] - columns[0], 42);
+          ctx.fillStyle = '#172243';
+          ctx.font = (index === 0 ? 'bold ' : '') + '24px Sarabun, Tahoma, sans-serif';
+          row.forEach((value, column) => {
+            ctx.fillText(String(value ?? ''), columns[column] + 10, y + 29, columns[column + 1] - columns[column] - 20);
+          });
+        });
+        ctx.fillText('สมาชิกทั้งหมด ' + report.students.length + ' คน · หน้า ' + (page + 1) + '/' + pageCount, 64, 1625);
+        const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+        if (!image) throw new Error('สร้างภาพรายงานไม่สำเร็จ');
+        const id = 3 + page * 3;
+        object(id, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Report ' + (id + 1) + ' 0 R >> >> /Contents ' + (id + 2) + ' 0 R >>');
+        object(id + 1, '<< /Type /XObject /Subtype /Image /Width 1190 /Height 1684 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + image.size + ' >>\nstream\n', image);
+        const content = 'q 595 0 0 842 0 0 cm /Report Do Q\n';
+        object(id + 2, '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
+      }
+      const xref = size;
+      append('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n');
+      for (const offset of offsets.slice(1)) append(String(offset).padStart(10, '0') + ' 00000 n \n');
+      append('trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+
     function exportAdminClubMembers(format, btn) {
       const clubName = document.getElementById('adminSearchClubSelect').value;
       if (!clubName) {
@@ -6147,13 +6213,6 @@ function loadTeachersForClub() {
       }
 
       if (format === 'pdf') {
-        const preview = window.open('about:blank', '_blank');
-        if (!preview) {
-          Swal.fire('เปิดแท็บ PDF ไม่ได้', 'กรุณาอนุญาตให้เว็บไซต์เปิดหน้าต่างใหม่ แล้วกดเปิด PDF อีกครั้ง', 'warning');
-          return;
-        }
-        preview.opener = null;
-        preview.document.body.textContent = 'กำลังโหลดรายชื่อสมาชิกชุมนุม…';
         const originalText = btn.innerText;
         btn.innerText = 'กำลังสร้าง…';
         btn.disabled = true;
@@ -6164,34 +6223,26 @@ function loadTeachersForClub() {
         };
         const showError = message => {
           resetButton();
-          if (!preview.closed) preview.close();
-          Swal.fire('เปิดรายงาน PDF ไม่สำเร็จ', message, 'warning');
+          Swal.fire('ดาวน์โหลด PDF ไม่สำเร็จ', message, 'warning');
         };
-        google.script.run.withSuccessHandler(res => {
-          resetButton();
-          if (preview.closed) return;
-          if (!res?.html) return showError(res?.error || res?.message || 'ระบบไม่ได้ส่งหน้ารายงานกลับมา');
+        google.script.run.withSuccessHandler(async res => {
+          if (!res?.success || !res.students?.length) return showError(res?.message || 'ไม่พบสมาชิกในชุมนุมนี้');
           try {
-            const doc = preview.document;
-            doc.open();
-            doc.write(res.html);
-            doc.close();
-            const style = doc.createElement('style');
-            style.textContent = '@media print { .club-report-actions { display: none !important; } }';
-            doc.head.append(style);
-            const actions = doc.createElement('div');
-            actions.className = 'club-report-actions';
-            const printButton = doc.createElement('button');
-            printButton.type = 'button';
-            printButton.textContent = 'พิมพ์ / บันทึกเป็น PDF';
-            printButton.addEventListener('click', () => preview.print());
-            actions.append(printButton);
-            doc.body.prepend(actions);
+            const url = URL.createObjectURL(await buildClubMembersPdf(clubName, res));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'รายชื่อสมาชิก-' + clubName.replace(/[<>:"/\\|?*]/g, '_') + '.pdf';
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 30000);
           } catch {
-            showError('ไม่สามารถแสดงหน้ารายงานได้');
+            showError('ไม่สามารถสร้างไฟล์ PDF ได้');
+          } finally {
+            resetButton();
           }
         }).withFailureHandler(() => showError('โหลดรายชื่อสมาชิกไม่สำเร็จ กรุณาลองอีกครั้ง'))
-          .getAdminClubMembersPrintPreview(clubName);
+          .getAdminClubMembersDownloadData(clubName);
 
       } else if (format === 'excel') {
         const table = document.getElementById('tableAdminClubMembers');

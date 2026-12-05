@@ -427,6 +427,13 @@ function routeAction($action, $args, $pdo) {
         case 'generateNoClubReportPDF':
             return generateNoClubReportPDF($pdo);
             
+        case 'getAdminClubMembersDownloadData':
+            requireTeacherSession();
+            if (empty($_SESSION['is_admin']) && !checkIfClubAdmin($_SESSION['username'], $pdo)) {
+                return ['success' => false, 'message' => 'บัญชีนี้ไม่มีสิทธิ์เปิดรายงานสมาชิกชุมนุม'];
+            }
+            header('Cache-Control: no-store');
+            return getAdminMembersByClub($args[0] ?? '', $pdo);
         case 'getAdminClubMembersPrintPreview':
         case 'generateAdminClubMembersPDF':
             return generateAdminClubMembersPDF($args[0], $pdo);
