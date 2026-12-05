@@ -4243,14 +4243,13 @@ function addStudentToClubManual($clubName, $stuId, $teacherName, $pdo) {
 
 function removeStudentFromClub($clubName, $stuId, $teacherName, $pdo) {
     try {
-        // Authorize check
+        $sessionTeacher = requireTeacherSession();
         $stmtClub = $pdo->prepare("SELECT teacher FROM clubs WHERE name = ?");
         $stmtClub->execute([$clubName]);
         $teachers = $stmtClub->fetchColumn();
         
-        $isAuthorized = ($teachers && strpos($teachers, $teacherName) !== false);
-        $sessionUsername = trim((string)($_SESSION['username'] ?? ''));
-        $isAdmin = checkIfClubAdmin($sessionUsername !== '' ? $sessionUsername : $teacherName, $pdo);
+        $isAuthorized = $teachers && in_array($sessionTeacher, array_map('trim', explode(',', $teachers)), true);
+        $isAdmin = !empty($_SESSION['is_admin']) || checkIfClubAdmin($_SESSION['username'], $pdo);
         
         if (!$isAuthorized && !$isAdmin) {
             return ['success' => false, 'message' => 'คุณไม่มีสิทธิ์จัดการสมาชิกในชุมนุมนี้'];

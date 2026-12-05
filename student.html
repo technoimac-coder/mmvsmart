@@ -334,6 +334,8 @@
 
       if(isSelected) {
         btnHtml = `<button class="btn btn-success w-100 rounded-pill fw-bold" disabled><i class="fa-solid fa-check me-1"></i> ชุมนุมของคุณ</button>`;
+      } else if (data.student.club) {
+        btnHtml = '<button type="button" class="btn btn-outline-secondary w-100 rounded-pill fw-bold" disabled>มีชุมนุมแล้ว</button>';
       } else if(isFull) {
         btnHtml = `<button class="btn btn-secondary w-100 rounded-pill fw-bold" disabled>เต็มแล้ว (${c.current}/${c.max})</button>`;
       } else {
@@ -365,6 +367,7 @@
   }
 
   function selectClub(clubName) {
+    if (!currentStudent || currentStudent.club) return;
     Swal.fire({
       title: 'ยืนยันการเลือกชุมนุม?',
       text: `คุณต้องการเลือกชุมนุม "${clubName}" ใช่หรือไม่?`,
