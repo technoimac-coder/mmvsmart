@@ -274,6 +274,11 @@
       scores.rewards.map(item => item.date + ' · +' + item.points + ' · ' + item.reason));
   }
 
+  function formatClubAdvisors(value) {
+    return String(value || '').split(',').map(name => name.trim()).filter(Boolean)
+      .map(name => name.startsWith('ครู') ? name : 'ครู' + name).join(', ');
+  }
+
   function renderDashboard(data) {
     renderStudentPrivateData(data);
     document.getElementById('loginWrapper').classList.add('d-none');
@@ -307,7 +312,7 @@
         </div>
       `;
       alertArea.querySelector('#currentClubName').textContent = data.student.club;
-      alertArea.querySelector('#currentClubAdvisor').textContent = data.student.advisor || 'ยังไม่ระบุ';
+      alertArea.querySelector('#currentClubAdvisor').textContent = formatClubAdvisors(data.student.advisor) || 'ยังไม่ระบุ';
     } else {
       alertArea.innerHTML = `
         <div class="alert alert-warning border-0 shadow-sm rounded-4 p-4 d-flex align-items-center gap-3">
@@ -357,7 +362,7 @@
               </span>
             </div>
             <h5 class="fw-bold text-dark mt-1 mb-2">${c.name}</h5>
-            <p class="text-muted small mb-1"><i class="fa-solid fa-chalkboard-user me-1 text-primary"></i> ครูที่ปรึกษา: <span class="text-dark fw-bold">${c.advisor || '-'}</span></p>
+            <p class="text-muted small mb-1"><i class="fa-solid fa-chalkboard-user me-1 text-primary"></i> ครูที่ปรึกษา: <span class="text-dark fw-bold club-advisor-name"></span></p>
             <p class="text-muted small mb-3"><i class="fa-solid fa-location-dot me-1 text-danger"></i> ห้อง/สถานที่สอน: <span class="text-dark fw-bold">${c.location || 'ไม่ระบุห้องสอน'}</span></p>
             <div class="mt-auto pt-2">
               ${btnHtml}
@@ -367,6 +372,9 @@
       `;
     });
     container.innerHTML = html;
+    container.querySelectorAll('.club-advisor-name').forEach((label, index) => {
+      label.textContent = formatClubAdvisors(clubs[index].advisor) || '-';
+    });
   }
 
   function selectClub(clubName) {
