@@ -3427,9 +3427,6 @@ function studentPortalDashboard($id, $pdo) {
     $dashboard = getStudentClubData($id, $pdo);
     if (!$dashboard['success']) return $dashboard;
     $dashboard['scores'] = getStudentHistoryForTeacher($id, '', '', $pdo);
-    $stmt = $pdo->prepare('SELECT date, status FROM club_attendance WHERE student_id = ? AND club_name = ? ORDER BY date DESC');
-    $stmt->execute([$id, $dashboard['student']['club']]);
-    $dashboard['clubAttendance'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
     return $dashboard;
 }
 

@@ -128,22 +128,16 @@
     <summary class="fw-bold text-primary">ข้อมูลของฉัน</summary>
     <p id="studentScorePeriod" class="text-muted small mt-3 mb-3"></p>
     <div class="row g-3">
-      <section class="col-12 col-md-4" aria-labelledby="studentConductTitle">
+      <section class="col-12 col-md-6" aria-labelledby="studentConductTitle">
         <div class="h-100 bg-light border rounded-3 p-3">
           <h2 id="studentConductTitle" class="h6 fw-bold">คะแนนความประพฤติ</h2>
           <div id="studentConduct"></div>
         </div>
       </section>
-      <section class="col-12 col-md-4" aria-labelledby="studentMeritTitle">
+      <section class="col-12 col-md-6" aria-labelledby="studentMeritTitle">
         <div class="h-100 bg-light border rounded-3 p-3">
           <h2 id="studentMeritTitle" class="h6 fw-bold">คะแนนความดี</h2>
           <div id="studentMerit"></div>
-        </div>
-      </section>
-      <section class="col-12 col-md-4" aria-labelledby="studentClubInfoTitle">
-        <div class="h-100 bg-light border rounded-3 p-3">
-          <h2 id="studentClubInfoTitle" class="h6 fw-bold">ชุมนุม</h2>
-          <div id="studentClubInfo"></div>
         </div>
       </section>
     </div>
@@ -248,10 +242,6 @@
       scores.deductions.map(item => item.date + ' · −' + item.points + ' · ' + item.reason));
     renderList('studentMerit', 'สะสม ' + sum(scores.rewards) + ' คะแนน',
       scores.rewards.map(item => item.date + ' · +' + item.points + ' · ' + item.reason));
-    const club = res.student.club;
-    const advisor = res.student.advisor;
-    renderList('studentClubInfo', club ? club + (advisor ? ' · ' + advisor : '') : 'ยังไม่ได้เลือกชุมนุม',
-      res.clubAttendance.map(item => item.date + ' · ' + item.status));
   }
 
   function renderDashboard(data) {
@@ -386,7 +376,7 @@
       .studentPortalLogout();
     localStorage.removeItem('makudmuang_student_id');
     currentStudent = null;
-    for (const id of ['studentConduct', 'studentMerit', 'studentClubInfo', 'studentScorePeriod', 'currentClubAlert', 'clubListContainer']) {
+    for (const id of ['studentConduct', 'studentMerit', 'studentScorePeriod', 'currentClubAlert', 'clubListContainer']) {
       document.getElementById(id).replaceChildren();
     }
     document.getElementById('stuId').value = '';
