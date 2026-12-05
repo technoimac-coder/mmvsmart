@@ -118,7 +118,12 @@
         <label class="form-label small fw-bold">รหัสประจำตัวนักเรียน</label>
         <input type="text" id="stuId" class="form-control" inputmode="numeric" autocomplete="username">
         <label for="stuPassword" class="form-label small fw-bold mt-3">รหัสผ่าน</label>
-        <input type="password" id="stuPassword" class="form-control" inputmode="numeric" maxlength="13" autocomplete="current-password" onkeydown="if(event.key === 'Enter') searchStudent()">
+        <div class="input-group">
+          <input type="password" id="stuPassword" class="form-control" inputmode="numeric" maxlength="13" autocomplete="current-password" onkeydown="if(event.key === 'Enter') searchStudent()">
+          <button type="button" id="stuPasswordToggle" class="btn btn-outline-secondary px-3" aria-controls="stuPassword" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน" onclick="setStudentPasswordVisible(document.getElementById('stuPassword').type === 'password')">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
       <button class="btn btn-primary w-100 py-2 fw-bold" onclick="searchStudent()">➔ เข้าสู่ระบบ</button>
     </div>
@@ -217,6 +222,16 @@
       .getStudentClubData();
   }
 
+  function setStudentPasswordVisible(visible) {
+    document.getElementById('stuPassword').type = visible ? 'text' : 'password';
+    const button = document.getElementById('stuPasswordToggle');
+    const label = visible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.querySelector('i').classList.toggle('fa-eye', !visible);
+    button.querySelector('i').classList.toggle('fa-eye-slash', visible);
+  }
+
   function searchStudent() {
     const id = document.getElementById('stuId').value.trim();
     const passwordInput = document.getElementById('stuPassword');
@@ -226,6 +241,7 @@
       return;
     }
     passwordInput.value = '';
+    setStudentPasswordVisible(false);
     
     Swal.fire({
       title: 'กำลังตรวจสอบข้อมูล...',
