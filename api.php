@@ -3351,6 +3351,8 @@ function importStudentPortalPasswords($csv, $pdo) {
     foreach ($lines as $index => $line) {
         $columns = array_map('trim', str_getcsv($line, ',', '"', ''));
         [$id, $password] = array_pad($columns, 2, '');
+        // Accept grouped digits copied from the school's existing roster.
+        $password = preg_replace('/[\h-]+/u', '', $password) ?? '';
         if (count($columns) !== 2 || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^\d{13}$/D', $password) || isset($rows[$id])) {
             return ['success' => false, 'message' => 'รูปแบบข้อมูลไม่ถูกต้องหรือรหัสนักเรียนซ้ำที่แถว ' . ($index + 2)];
         }
