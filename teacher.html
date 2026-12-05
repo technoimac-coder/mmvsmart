@@ -697,6 +697,17 @@
       #adminActivityReportTable .activity-report-head { min-width: 150px !important; max-width: 190px !important; }
     }
     
+    #adminSection.admin-menu-layout { display: grid !important; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    #adminSection [hidden] { display: none !important; }
+    #adminMenu { grid-column: 1; grid-row: 1; min-width: 0; }
+    #adminMenuList { max-height: 67vh; overflow-y: auto; }
+    #adminMenuList .btn { text-align: start; white-space: normal; }
+    #adminSection.admin-menu-layout > [data-admin-menu] { grid-column: 2; grid-row: 1; min-width: 0; }
+    #adminSection > .row[data-admin-menu] > :not([hidden]) { width: 100%; }
+    @media (max-width: 768px) {
+      #adminSection.admin-menu-layout { grid-template-columns: minmax(0, 1fr); }
+      #adminSection.admin-menu-layout > [data-admin-menu] { grid-column: 1; grid-row: 2; }
+    }
     .table-title { 
       font-weight: 600; 
       font-size: 1.05rem; 
@@ -1610,9 +1621,13 @@
 
           <!-- ================= SECTION ADMIN (ระบบหลัก) ================= -->
           <div id="adminSection" style="display:none;">
-            <div class="alert alert-warning text-center fw-bold shadow-sm">โหมดผู้ดูแลระบบ (Admin)</div>
+            <nav id="adminMenu" class="card p-2 shadow-sm" aria-label="เมนูผู้ดูแลระบบ" hidden>
+              <label for="adminMenuSelect" class="fw-bold px-2 py-1">เมนูผู้ดูแลระบบ</label>
+              <select id="adminMenuSelect" class="form-select d-md-none"></select>
+              <div id="adminMenuList" class="d-none d-md-grid gap-1"></div>
+            </nav>
 
-            <div class="card border-0 shadow-sm p-3 mb-4" id="globalAcademicPeriodCard" style="border-left:5px solid #0d6efd !important;border-radius:16px;">
+            <div class="card border-0 shadow-sm p-3 mb-4" id="globalAcademicPeriodCard" style="border-left:5px solid #0d6efd !important;border-radius:16px;" data-admin-menu="ปีการศึกษาและภาคเรียน">
               <div class="row g-2 align-items-end">
                 <div class="col-12 col-md-4"><div class="fw-bold text-primary"><i class="fas fa-calendar-alt me-1"></i>กำหนดปีการศึกษาและภาคเรียน</div><small id="academicPeriodHelp" class="text-muted">ผู้ดูแลระบบกำหนดค่ากลางที่ใช้ร่วมกันทุกระบบ</small></div>
                 <div class="col-6 col-md-3"><label class="form-label small fw-bold">ปีการศึกษา</label><input id="globalAcademicYear" class="form-control" inputmode="numeric" maxlength="4"></div>
@@ -1622,7 +1637,7 @@
             </div>
 
             <!-- ส่วนจัดการรูปภาพครู & นักเรียน -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4" data-admin-menu="รูปโปรไฟล์ครู|รูปถ่ายนักเรียน">
               <div class="col-12 col-md-6">
                 <div class="card p-3 shadow-sm h-100 border-0" style="border-left: 5px solid #1e3a8a !important; border-radius: 16px;">
                   <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -1652,7 +1667,7 @@
             </div>
 
             <!-- 1. รายงานความประพฤติรายห้อง (PDF) & รายงานความดีสะสมรายห้อง (PDF) -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4" data-admin-menu="รายงานความประพฤติ|รายงานคะแนนความดี">
               <div class="col-12 col-md-6">
                 <div class="card p-3 shadow-sm h-100" style="border-top: 4px solid #dc3545 !important;">
                   <h6 class="table-title text-danger mb-3 px-1">📑 รายงานความประพฤติรายห้อง (PDF)</h6>
@@ -1681,7 +1696,7 @@
             </div>
 
             <!-- 2. เพิ่มบัญชีครู (ผู้ใช้งานใหม่) & เพิ่มนักเรียนใหม่ -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4" data-admin-menu="เพิ่มบัญชีครู|เพิ่มนักเรียน">
               <div class="col-12 col-md-6">
                 <div class="card p-3 shadow-sm h-100 border-primary">
                   <h6 class="text-primary fw-bold mb-3">👩‍🏫 เพิ่มบัญชีครู (ผู้ใช้งานใหม่)</h6>
@@ -1744,7 +1759,7 @@
             </div>
 
             <!-- จัดการรายชื่อนักเรียนรายห้อง -->
-            <div class="card p-3 shadow-sm mb-4" style="border-left:5px solid #0d6efd !important;border-radius:16px;">
+            <div class="card p-3 shadow-sm mb-4" style="border-left:5px solid #0d6efd !important;border-radius:16px;" data-admin-menu="รายชื่อนักเรียนรายห้อง">
               <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div>
                   <h6 class="fw-bold text-primary mb-1"><i class="fas fa-users-gear me-1"></i> จัดการรายชื่อนักเรียนรายห้อง</h6>
@@ -1787,7 +1802,7 @@
               <div id="rosterChangeHistory" class="mt-3 d-none"></div>
             </div>
 
-            <section class="card p-3 shadow-sm mb-4" aria-labelledby="studentPortalImportTitle">
+            <section class="card p-3 shadow-sm mb-4" aria-labelledby="studentPortalImportTitle" data-admin-menu="นำเข้ารหัสผ่านนักเรียน">
               <h6 id="studentPortalImportTitle" class="fw-bold">นำเข้ารหัสผ่านนักเรียน</h6>
               <p id="studentPortalImportHelp" class="small text-muted">นำเข้าไฟล์ CSV หัวตาราง รหัสนักเรียน และ เลขบัตรประชาชน ได้สูงสุด 2,000 คนต่อไฟล์ รหัสนักเรียนที่มีบัญชีแล้วจะถูกตั้งรหัสผ่านใหม่</p>
               <a class="btn btn-sm btn-outline-info align-self-start mb-2"
@@ -1800,7 +1815,7 @@
               <p id="studentPortalImportProgress" class="small text-muted mt-2 mb-0" role="status"></p>
             </section>
             <!-- ปรับห้องนักเรียนจำนวนมากในปีการศึกษาเดิม -->
-            <div class="card p-3 shadow-sm mb-4" style="border-left:5px solid #0891b2 !important;border-radius:16px;">
+            <div class="card p-3 shadow-sm mb-4" style="border-left:5px solid #0891b2 !important;border-radius:16px;" data-admin-menu="ย้ายห้องนักเรียน">
               <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div>
                   <h6 class="fw-bold mb-1" style="color:#0e7490;"><i class="fas fa-arrows-turn-to-dots me-1"></i> ปรับห้องนักเรียนจำนวนมาก</h6>
@@ -1872,7 +1887,7 @@
             </div>
 
             <!-- จัดการรายชื่อนักเรียนเมื่อขึ้นปีการศึกษาใหม่ -->
-            <div class="card p-3 shadow-sm mb-4" style="border-left: 5px solid #7c3aed !important; border-radius: 16px;">
+            <div class="card p-3 shadow-sm mb-4" style="border-left: 5px solid #7c3aed !important; border-radius: 16px;" data-admin-menu="ขึ้นปีการศึกษาใหม่">
               <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div>
                   <h6 class="fw-bold mb-1" style="color:#6d28d9;"><i class="fas fa-calendar-check me-1"></i> ขึ้นปีการศึกษาใหม่</h6>
@@ -1916,7 +1931,7 @@
             </div>
 
             <!-- 3. ตรวจสอบประวัติการทำรายการ (ทั้งหมด) -->
-            <div class="card p-3 shadow-sm mb-4 border-info">
+            <div class="card p-3 shadow-sm mb-4 border-info" data-admin-menu="ประวัติการเพิ่ม–หักคะแนน">
               <h6 class="text-info fw-bold mb-3">📋 ตรวจสอบประวัติการทำรายการ (ทั้งหมด)</h6>
               <div class="row g-2 mb-3">
                 <div class="col-8">
@@ -1933,7 +1948,7 @@
             </div>
 
             <!-- 4. แกลเลอรีจิตอาสา (ผู้ดูแลระบบ) -->
-            <div class="card p-3 shadow-sm mb-4 border-warning">
+            <div class="card p-3 shadow-sm mb-4 border-warning" data-admin-menu="แกลเลอรีจิตอาสา">
               <h6 class="text-warning fw-bold mb-3">🖼️ แกลเลอรีจิตอาสา (ผู้ดูแลระบบ)</h6>
               <div class="row g-2 mb-3">
                 <div class="col-5">
@@ -1960,7 +1975,7 @@
             </div>
 
             <!-- 5. แต่งตั้งผู้ดูแลระบบชุมนุม -->
-            <div class="card p-3 shadow-sm mb-4" style="border-top: 4px solid #6f42c1 !important;">
+            <div class="card p-3 shadow-sm mb-4" style="border-top: 4px solid #6f42c1 !important;" data-admin-menu="แต่งตั้งผู้ดูแลชุมนุม">
               <h6 class="fw-bold mb-3" style="color: #6f42c1;">👑 แต่งตั้งผู้ดูแลระบบชุมนุม</h6>
               <div class="row g-2 mb-2">
                 <div class="col-8">
@@ -1977,7 +1992,7 @@
             </div>
 
             <!-- 5.1 แต่งตั้งผู้ดูแลระบบกิจกรรม -->
-            <div class="card p-3 shadow-sm mb-4" style="border-top: 4px solid #198754 !important;">
+            <div class="card p-3 shadow-sm mb-4" style="border-top: 4px solid #198754 !important;" data-admin-menu="แต่งตั้งผู้ดูแลกิจกรรม">
               <h6 class="fw-bold mb-3" style="color: #198754;">📋 แต่งตั้งผู้ดูแลระบบกิจกรรม</h6>
               <div class="row g-2 mb-2">
                 <div class="col-8">
@@ -1993,7 +2008,7 @@
             </div>
 
             <!-- 6. ตั้งค่าผู้ลงนามรายงาน PDF -->
-            <div class="card p-3 shadow-sm mb-4" style="border-top: 4px solid #ffc107 !important;">
+            <div class="card p-3 shadow-sm mb-4" style="border-top: 4px solid #ffc107 !important;" data-admin-menu="ผู้ลงนามรายงาน PDF">
               <h6 class="fw-bold text-warning mb-3">⚙️ ตั้งค่าผู้ลงนามรายงาน PDF</h6>
               <div class="row g-3 mb-3">
                 <div class="col-12 col-md-4">
@@ -3376,7 +3391,54 @@
       switchTab('activity');
     }
 
+    function showAdminMenu(section, activityOnly) {
+      const menu = document.getElementById('adminMenu');
+      const list = document.getElementById('adminMenuList');
+      const select = document.getElementById('adminMenuSelect');
+      const activity = document.getElementById('adminActivityManagementCard');
+      const panels = [...section.querySelectorAll(':scope > [data-admin-menu]')];
+      menu.hidden = activityOnly;
+      activity.hidden = !activityOnly;
+      section.classList.toggle('admin-menu-layout', !activityOnly);
+      if (activityOnly) {
+        panels.forEach(panel => { panel.hidden = true; });
+        return;
+      }
+      if (!list.childElementCount) {
+        const items = panels.flatMap(panel => {
+          const names = panel.dataset.adminMenu.split('|');
+          return names.map((name, index) => ({ name, panel, column: names.length > 1 ? panel.children[index] : null }));
+        });
+        const activate = index => {
+          const selected = items[index];
+          panels.forEach(panel => { panel.hidden = panel !== selected.panel; });
+          items.forEach(({ column }, i) => { if (column) column.hidden = i !== index; });
+          [...list.children].forEach((button, i) => {
+            button.classList.toggle('btn-primary', i === index);
+            button.classList.toggle('btn-light', i !== index);
+            if (i === index) button.setAttribute('aria-current', 'true');
+            else button.removeAttribute('aria-current');
+          });
+          select.value = String(index);
+        };
+        items.forEach(({ name }, index) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-sm';
+          button.textContent = name;
+          button.addEventListener('click', () => activate(index));
+          list.append(button);
+          select.add(new Option(name, String(index)));
+        });
+        select.addEventListener('change', () => activate(Number(select.value)));
+        activate(0);
+      } else {
+        select.dispatchEvent(new Event('change'));
+      }
+    }
+
     function switchTab(tab) {
+      if (tab === 'admin' && !isAdminUser) tab = 'dashboard';
       if (tab === 'activityadmin' && !isActivityAdminMode && !isAdminUser) tab = 'dashboard';
       if (window.innerWidth <= 768) {
         const sidebar = document.getElementById('sidebar');
@@ -3392,24 +3454,13 @@
       sections.forEach(s => {
         if(document.getElementById(s + 'Section')) document.getElementById(s + 'Section').style.display = 'none';
       });
+      const adminSection = document.getElementById('adminSection');
+      adminSection.classList.remove('admin-menu-layout');
       
       if(document.getElementById(tab + 'Section')) document.getElementById(tab + 'Section').style.display = 'block';
-      if (tab === 'activityadmin') {
-        const adminSection = document.getElementById('adminSection');
-        const activityCard = document.getElementById('adminActivityManagementCard');
-        if (adminSection) {
-          adminSection.style.display = 'block';
-          adminSection.querySelectorAll(':scope > .card, :scope > .row').forEach(el => { el.style.display = 'none'; });
-          if (activityCard) activityCard.style.display = 'block';
-        }
-      } else if (tab === 'admin') {
-        const adminSection = document.getElementById('adminSection');
-        if (adminSection) {
-          adminSection.querySelectorAll(':scope > .card, :scope > .row').forEach(el => { el.style.display = ''; });
-          // การจัดการกิจกรรมแยกไว้ในเมนูผู้ดูแลระบบกิจกรรมโดยเฉพาะ
-          const activityCard = document.getElementById('adminActivityManagementCard');
-          if (activityCard) activityCard.style.display = 'none';
-        }
+      if (tab === 'admin' || tab === 'activityadmin') {
+        adminSection.style.display = 'block';
+        showAdminMenu(adminSection, tab === 'activityadmin');
       }
 
       const titles = {
