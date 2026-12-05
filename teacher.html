@@ -6141,6 +6141,9 @@ function loadTeachersForClub() {
 
     async function buildClubMembersPdf(clubName, report) {
       await document.fonts?.ready;
+      const logo = new Image();
+      logo.src = 'logo.png';
+      await logo.decode();
       const canvas = document.createElement('canvas');
       canvas.width = 1190;
       canvas.height = 1684;
@@ -6163,33 +6166,48 @@ function loadTeachersForClub() {
       object(1, '<< /Type /Catalog /Pages 2 0 R >>');
       const pageIds = Array.from({ length: pageCount }, (_, page) => (3 + page * 3) + ' 0 R');
       object(2, '<< /Type /Pages /Count ' + pageCount + ' /Kids [' + pageIds.join(' ') + '] >>');
-      const columns = [64, 246, 934, 1126];
+      const columns = [45, 265, 925, 1145];
       for (let page = 0; page < pageCount; page++) {
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#172243';
-        ctx.font = 'bold 34px Sarabun, Tahoma, sans-serif';
-        ctx.fillText('รายงานรายชื่อสมาชิกชุมนุม', 64, 110, 1062);
-        ctx.font = '26px Sarabun, Tahoma, sans-serif';
-        ctx.fillText('โรงเรียนมกุฎเมืองราชวิทยาลัย', 64, 153, 1062);
-        ctx.fillText('ชุมนุม: ' + clubName, 64, 195, 1062);
-        ctx.fillText('ครูที่ปรึกษา: ' + report.teacher, 64, 233, 1062);
+        const logoScale = Math.min(75 / logo.naturalWidth, 75 / logo.naturalHeight);
+        ctx.drawImage(logo, 65, 45, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
+        ctx.fillStyle = '#111';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 28px Sarabun, Tahoma, sans-serif';
+        ctx.fillText('โรงเรียนมกุฎเมืองราชวิทยาลัย', 595, 84, 870);
+        ctx.font = 'bold 24px Sarabun, Tahoma, sans-serif';
+        ctx.fillText('รายงานรายชื่อสมาชิกชุมนุม', 595, 145, 1100);
+        ctx.font = '22px Sarabun, Tahoma, sans-serif';
+        ctx.fillText('ชื่อชุมนุม: ' + clubName, 595, 175, 1100);
+        ctx.fillText('ครูที่ปรึกษา: ' + report.teacher + '   |   จำนวนสมาชิก: ' + report.students.length + ' คน', 595, 212, 1100);
         const rows = [
           ['รหัสนักเรียน', 'ชื่อ-สกุล', 'ชั้น/ห้อง'],
           ...report.students.slice(page * 30, (page + 1) * 30)
             .map(student => [student.id, student.name, student.level + '/' + student.room])
         ];
         rows.forEach((row, index) => {
-          const y = 265 + index * 42;
-          ctx.fillStyle = index === 0 ? '#e9eef9' : index % 2 ? '#fff' : '#f5f7fc';
-          ctx.fillRect(columns[0], y, columns[3] - columns[0], 42);
-          ctx.fillStyle = '#172243';
-          ctx.font = (index === 0 ? 'bold ' : '') + '24px Sarabun, Tahoma, sans-serif';
+          const y = 230 + index * 32;
+          if (index === 0) {
+            ctx.fillStyle = '#eee';
+            ctx.fillRect(columns[0], y, columns[3] - columns[0], 32);
+          }
+          ctx.fillStyle = '#111';
+          ctx.strokeStyle = '#222';
+          ctx.lineWidth = 1;
+          ctx.font = (index === 0 ? 'bold ' : '') + '21px Sarabun, Tahoma, sans-serif';
           row.forEach((value, column) => {
-            ctx.fillText(String(value ?? ''), columns[column] + 10, y + 29, columns[column + 1] - columns[column] - 20);
+            const width = columns[column + 1] - columns[column];
+            const alignLeft = index > 0 && column === 1;
+            ctx.strokeRect(columns[column], y, width, 32);
+            ctx.textAlign = alignLeft ? 'left' : 'center';
+            ctx.fillText(String(value ?? ''), columns[column] + (alignLeft ? 8 : width / 2), y + 23, width - 16);
           });
         });
-        ctx.fillText('สมาชิกทั้งหมด ' + report.students.length + ' คน · หน้า ' + (page + 1) + '/' + pageCount, 64, 1625);
+        if (pageCount > 1) {
+          ctx.textAlign = 'center';
+          ctx.fillText('หน้า ' + (page + 1) + '/' + pageCount, 595, 1625);
+        }
         const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
         if (!image) throw new Error('สร้างภาพรายงานไม่สำเร็จ');
         const id = 3 + page * 3;
