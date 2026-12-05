@@ -1,11 +1,12 @@
 <?php
-// index.php - Smart router for MMVSmart and MMV Club Space (club.mmvschool.ac.th)
+// Route MMVSmart and MMV Student Space to their respective portals.
 
-$host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+$host = rtrim(explode(':', strtolower($_SERVER['HTTP_HOST'] ?? ''), 2)[0], '.');
 $mode = $_GET['mode'] ?? '';
 
-// If accessed via club. subdomain or ?mode=student, serve student club registration portal
-if (strpos($host, 'club.') !== false || $mode === 'student') {
+// Keep the existing address usable while the new hostname is provisioned.
+$studentHosts = ['student.mmvschool.ac.th', 'club.mmvschool.ac.th'];
+if (in_array($host, $studentHosts, true) || $mode === 'student') {
     include __DIR__ . '/student.html';
 } else {
     include __DIR__ . '/teacher.html';
