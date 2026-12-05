@@ -3341,8 +3341,10 @@ function importStudentPortalPasswords($csv, $pdo) {
         return ['success' => false, 'message' => 'ไฟล์ใหญ่เกินกำหนด กรุณาแบ่งไฟล์ตามห้อง'];
     }
     $lines = preg_split('/\r\n|\n|\r/', trim(preg_replace('/^\xEF\xBB\xBF/', '', $csv)));
-    if (array_shift($lines) !== 'student_id,citizen_id' || !$lines || count($lines) > 100) {
-        return ['success' => false, 'message' => 'ใช้หัวไฟล์ student_id,citizen_id และนำเข้าครั้งละ 1–100 คน'];
+    $header = array_map('trim', str_getcsv(array_shift($lines), ',', '"', ''));
+    $validHeaders = [['รหัสนักเรียน', 'เลขบัตรประชาชน'], ['student_id', 'citizen_id']];
+    if (!in_array($header, $validHeaders, true) || !$lines || count($lines) > 100) {
+        return ['success' => false, 'message' => 'ใช้หัวไฟล์ รหัสนักเรียน,เลขบัตรประชาชน และนำเข้าครั้งละ 1–100 คน'];
     }
     $rows = [];
     $find = $pdo->prepare('SELECT 1 FROM students WHERE student_id = ? AND is_active = 1 LIMIT 1');
