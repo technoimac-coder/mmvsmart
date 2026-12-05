@@ -88,11 +88,13 @@
 
     <div class="login-right">
       <h4 class="fw-bold text-primary mb-1">เข้าสู่ระบบเลือกชุมนุม</h4>
-      <p class="text-muted small mb-4">ยินดีต้อนรับสู่ MMV Club Space กรุณากรอกรหัสนักเรียน</p>
+      <p class="text-muted small mb-4">ใช้รหัสนักเรียนและรหัสผ่านที่โรงเรียนกำหนด</p>
       
       <div class="mb-4">
         <label class="form-label small fw-bold">รหัสประจำตัวนักเรียน</label>
-        <input type="text" id="stuId" class="form-control" placeholder="เช่น 7970" onkeypress="if(event.key === 'Enter') searchStudent()">
+        <input type="text" id="stuId" class="form-control" inputmode="numeric" autocomplete="username">
+        <label for="stuPassword" class="form-label small fw-bold mt-3">รหัสผ่าน</label>
+        <input type="password" id="stuPassword" class="form-control" inputmode="numeric" maxlength="13" autocomplete="current-password" onkeydown="if(event.key === 'Enter') searchStudent()">
       </div>
       <button class="btn btn-primary w-100 py-2 fw-bold" onclick="searchStudent()">➔ เข้าสู่ระบบ</button>
     </div>
@@ -122,6 +124,31 @@
       </div>
   </div>
 
+  <details class="bg-white border rounded-4 shadow-sm p-3 p-md-4 mb-4">
+    <summary class="fw-bold text-primary">ข้อมูลของฉัน</summary>
+    <p id="studentScorePeriod" class="text-muted small mt-3 mb-3"></p>
+    <div class="row g-3">
+      <section class="col-12 col-md-4" aria-labelledby="studentConductTitle">
+        <div class="h-100 bg-light border rounded-3 p-3">
+          <h2 id="studentConductTitle" class="h6 fw-bold">คะแนนความประพฤติ</h2>
+          <div id="studentConduct"></div>
+        </div>
+      </section>
+      <section class="col-12 col-md-4" aria-labelledby="studentMeritTitle">
+        <div class="h-100 bg-light border rounded-3 p-3">
+          <h2 id="studentMeritTitle" class="h6 fw-bold">คะแนนความดี</h2>
+          <div id="studentMerit"></div>
+        </div>
+      </section>
+      <section class="col-12 col-md-4" aria-labelledby="studentClubInfoTitle">
+        <div class="h-100 bg-light border rounded-3 p-3">
+          <h2 id="studentClubInfoTitle" class="h6 fw-bold">ชุมนุม</h2>
+          <div id="studentClubInfo"></div>
+        </div>
+      </section>
+    </div>
+  </details>
+
   <!-- กล่องแสดงสถานะชุมนุมปัจจุบัน -->
   <div id="currentClubAlert" class="mb-4"></div>
 
@@ -146,14 +173,11 @@
 
   // ตรวจสอบเซสชันนักเรียนเมื่อรีเฟรชหน้าเว็บ
   window.onload = function() {
-    const savedStuId = localStorage.getItem('makudmuang_student_id');
-    if (savedStuId) {
-      document.getElementById('stuId').value = savedStuId;
-      fetchStudentClubDataSilently(savedStuId);
-    }
+    localStorage.removeItem('makudmuang_student_id');
+    fetchStudentClubDataSilently();
   };
 
-  function fetchStudentClubDataSilently(id) {
+  function fetchStudentClubDataSilently() {
     google.script.run
       .withSuccessHandler(res => {
         if (res && res.success) {
@@ -166,15 +190,18 @@
       .withFailureHandler(err => {
         console.error(err);
       })
-      .getStudentClubData(id);
+      .getStudentClubData();
   }
 
   function searchStudent() {
     const id = document.getElementById('stuId').value.trim();
-    if(!id) {
-      Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัสนักเรียน', 'warning');
+    const passwordInput = document.getElementById('stuPassword');
+    const password = passwordInput.value;
+    if (!id || !/^\d{13}$/.test(password)) {
+      Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัสนักเรียนและรหัสผ่าน 13 หลัก', 'warning');
       return;
     }
+    passwordInput.value = '';
     
     Swal.fire({
       title: 'กำลังตรวจสอบข้อมูล...',
@@ -189,17 +216,46 @@
           Swal.fire('ไม่พบข้อมูล', res.message, 'error');
           return;
         }
-        localStorage.setItem('makudmuang_student_id', id);
         currentStudent = res.student;
         renderDashboard(res);
       })
       .withFailureHandler(err => {
         Swal.fire('ผิดพลาด', err.message, 'error');
       })
-      .getStudentClubData(id);
+      .studentPortalLogin(id, password);
+  }
+
+  function renderStudentPrivateData(res) {
+    const scores = res.scores;
+    document.getElementById('studentScorePeriod').textContent =
+      'ปีการศึกษา ' + scores.academicYear + ' · ภาคเรียน ' + scores.semester;
+    const renderList = (id, title, items) => {
+      const container = document.getElementById(id);
+      const label = document.createElement('p');
+      label.className = 'fw-bold mb-2';
+      label.textContent = title;
+      const list = document.createElement('ul');
+      list.className = 'small mb-0 ps-3';
+      for (const value of items.length ? items : ['ยังไม่มีรายการ']) {
+        const item = document.createElement('li');
+        item.textContent = value;
+        list.append(item);
+      }
+      container.replaceChildren(label, list);
+    };
+    const sum = items => items.reduce((total, item) => total + Number(item.points), 0);
+    renderList('studentConduct', 'คงเหลือ ' + (100 - sum(scores.deductions)) + ' คะแนน',
+      scores.deductions.map(item => item.date + ' · −' + item.points + ' · ' + item.reason));
+    renderList('studentMerit', 'สะสม ' + sum(scores.rewards) + ' คะแนน',
+      scores.rewards.map(item => item.date + ' · +' + item.points + ' · ' + item.reason));
+    const club = res.student.club;
+    const advisor = res.student.advisor;
+    renderList('studentClubInfo', club ? club + (advisor ? ' · ' + advisor : '') : 'ยังไม่ได้เลือกชุมนุม',
+      res.clubAttendance.map(item => item.date + ' · ' + item.status));
   }
 
   function renderDashboard(data) {
+    renderStudentPrivateData(data);
     document.getElementById('loginWrapper').classList.add('d-none');
     document.getElementById('dashboardContainer').classList.remove('d-none');
     
@@ -310,7 +366,7 @@
             Swal.close();
             if(res.success) {
               Swal.fire('สำเร็จ', 'บันทึกการเลือกชุมนุมเรียบร้อยแล้ว', 'success').then(() => {
-                searchStudent();
+                fetchStudentClubDataSilently();
               });
             } else {
               Swal.fire('ไม่สามารถเลือกได้', res.message, 'error');
@@ -325,8 +381,14 @@
   }
 
   function logout() {
+    google.script.run.withSuccessHandler(() => location.reload())
+      .withFailureHandler(() => Swal.fire('ออกจากระบบไม่สำเร็จ', 'กรุณาลองอีกครั้ง', 'warning'))
+      .studentPortalLogout();
     localStorage.removeItem('makudmuang_student_id');
     currentStudent = null;
+    for (const id of ['studentConduct', 'studentMerit', 'studentClubInfo', 'studentScorePeriod', 'currentClubAlert', 'clubListContainer']) {
+      document.getElementById(id).replaceChildren();
+    }
     document.getElementById('stuId').value = '';
     document.getElementById('dashboardContainer').classList.add('d-none');
     document.getElementById('loginWrapper').classList.remove('d-none');

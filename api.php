@@ -76,7 +76,7 @@ try {
     }
     // Release the session file lock before database/report work so parallel
     // AJAX requests from the same browser do not block one another.
-    if (!in_array($action, ['processLogin', 'logoutSession'], true)) {
+    if (!in_array($action, ['processLogin', 'logoutSession', 'studentPortalLogin', 'studentPortalLogout'], true)) {
         session_write_close();
     }
     $result = routeAction($action, $args, $pdo);
@@ -257,9 +257,11 @@ function routeAction($action, $args, $pdo) {
             return getAllStudentsForExport($pdo);
             
         case 'saveMultipleDeductions':
+            requireTeacherSession();
             return saveMultipleDeductions($args[0], $args[1], $args[2], $args[3], $args[4], $pdo);
             
         case 'getRoomDeductionReport':
+            requireTeacherSession();
             return getRoomDeductionReport($args[0], $args[1], $args[2], $args[3] ?? '', $args[4] ?? '', $pdo);
             
         case 'generatePDFFromHtml':
@@ -278,24 +280,31 @@ function routeAction($action, $args, $pdo) {
             return generateIndividualPDF($args[0], $args[1], $args[2], $args[3], $args[4], $pdo);
             
         case 'generateDeductPDF':
+            requireTeacherSession();
             return generateDeductPDF($args[0], $args[1], $args[2], $args[3] ?? '', $args[4] ?? '', $pdo);
             
         case 'getMyLogs':
+            requireTeacherSession();
             return getMyLogs($args[0], $args[1], $args[2] ?? '', $args[3] ?? '', $pdo);
             
         case 'generateRewardPDF':
+            requireTeacherSession();
             return generateRewardPDF($args[0], $args[1], $args[2], $args[3] ?? '', $args[4] ?? '', $pdo);
             
         case 'saveReward':
+            requireTeacherSession();
             return saveReward($args[0], $args[1], $args[2], $args[3], $args[4], $args[5], $args[6], $args[7], $pdo);
             
         case 'getRoomRewardReport':
+            requireTeacherSession();
             return getRoomRewardReport($args[0], $args[1], $args[2], $args[3] ?? '', $args[4] ?? '', $pdo);
             
         case 'getAllRewardsRanked':
+            requireTeacherSession();
             return getAllRewardsRanked($args[0] ?? '', $args[1] ?? '', $pdo);
             
         case 'getStudentHistoryForTeacher':
+            requireTeacherSession();
             return getStudentHistoryForTeacher($args[0], $args[1] ?? '', $args[2] ?? '', $pdo);
             
         case 'getTeachersForClub':
@@ -320,14 +329,21 @@ function routeAction($action, $args, $pdo) {
         case 'getStudentById':
             return getStudentById($args[0], $pdo);
             
+        case 'importStudentPortalPasswords':
+            return importStudentPortalPasswords($args[0] ?? '', $pdo);
+        case 'studentPortalLogin':
+            return studentPortalLogin($args[0] ?? '', $args[1] ?? '', $pdo);
+        case 'studentPortalLogout':
+            unset($_SESSION['student_portal']);
+            return ['success' => true];
         case 'getStudentClubData':
-            return getStudentClubData($args[0], $pdo);
+            return studentPortalDashboard(requireStudentPortal($pdo), $pdo);
             
         case 'studentSelectClub':
-            return studentSelectClub($args[0], $args[1], $pdo);
+            return studentSelectClub(requireStudentPortal($pdo), $args[1], $pdo);
             
         case 'submitClubApplication':
-            return submitClubApplication($args[0], $args[1], $args[2], $args[3], $args[4], $args[5], $pdo);
+            return studentSelectClub(requireStudentPortal($pdo), $args[4], $pdo);
             
         case 'getStudentsByClub':
             return getStudentsByClub($args[0], $pdo);
@@ -3308,6 +3324,109 @@ function getStudentById($id, $pdo) {
     }
     
     return $studentInfo;
+}
+
+function ensureStudentPortalAccounts($pdo) {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS student_portal_accounts (
+        student_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+        password_hash VARCHAR(255) NOT NULL,
+        attempts INT NOT NULL DEFAULT 0,
+        blocked_until BIGINT NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB");
+}
+
+function importStudentPortalPasswords($csv, $pdo) {
+    requireAdminSession();
+    if (!is_string($csv) || strlen($csv) > 15000) {
+        return ['success' => false, 'message' => 'ไฟล์ใหญ่เกินกำหนด กรุณาแบ่งไฟล์ตามห้อง'];
+    }
+    $lines = preg_split('/\r\n|\n|\r/', trim(preg_replace('/^\xEF\xBB\xBF/', '', $csv)));
+    if (array_shift($lines) !== 'student_id,citizen_id' || !$lines || count($lines) > 100) {
+        return ['success' => false, 'message' => 'ใช้หัวไฟล์ student_id,citizen_id และนำเข้าครั้งละ 1–100 คน'];
+    }
+    $rows = [];
+    $find = $pdo->prepare('SELECT 1 FROM students WHERE student_id = ? AND is_active = 1 LIMIT 1');
+    foreach ($lines as $index => $line) {
+        $columns = array_map('trim', str_getcsv($line, ',', '"', ''));
+        [$id, $password] = array_pad($columns, 2, '');
+        if (count($columns) !== 2 || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^\d{13}$/D', $password) || isset($rows[$id])) {
+            return ['success' => false, 'message' => 'รูปแบบข้อมูลไม่ถูกต้องหรือรหัสนักเรียนซ้ำที่แถว ' . ($index + 2)];
+        }
+        $find->execute([$id]);
+        if (!$find->fetchColumn()) {
+            return ['success' => false, 'message' => 'ไม่พบนักเรียนที่ใช้งานอยู่ในแถว ' . ($index + 2)];
+        }
+        $rows[$id] = password_hash($password, PASSWORD_DEFAULT);
+    }
+    ensureStudentPortalAccounts($pdo);
+    $pdo->beginTransaction();
+    try {
+        $save = $pdo->prepare('INSERT INTO student_portal_accounts (student_id, password_hash) VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), attempts = 0, blocked_until = 0');
+        foreach ($rows as $id => $hash) $save->execute([(string)$id, $hash]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw new RuntimeException('นำเข้ารหัสผ่านไม่สำเร็จ');
+    }
+    return ['success' => true, 'count' => count($rows)];
+}
+
+function studentPortalLogin($id, $password, $pdo) {
+    unset($_SESSION['student_portal']);
+    $invalid = ['success' => false, 'message' => 'เข้าสู่ระบบไม่ได้ กรุณาตรวจข้อมูลหรือลองใหม่ภายหลัง'];
+    if (!is_string($id) || !is_string($password) || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^\d{13}$/D', $password)) return $invalid;
+    ensureStudentPortalAccounts($pdo);
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT * FROM student_portal_accounts WHERE student_id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+        $account = $stmt->fetch();
+        if (!$account || (int)$account['blocked_until'] > time()) {
+            $pdo->commit();
+            return $invalid;
+        }
+        if (!password_verify($password, $account['password_hash'])) {
+            $attempts = (int)$account['attempts'] + 1;
+            $pdo->prepare('UPDATE student_portal_accounts SET attempts = ?, blocked_until = ? WHERE student_id = ?')
+                ->execute([$attempts >= 5 ? 0 : $attempts, $attempts >= 5 ? time() + 900 : 0, $id]);
+            $pdo->commit();
+            return $invalid;
+        }
+        $pdo->prepare('UPDATE student_portal_accounts SET attempts = 0, blocked_until = 0 WHERE student_id = ?')->execute([$id]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        return $invalid;
+    }
+    $dashboard = studentPortalDashboard($id, $pdo);
+    if (!$dashboard['success']) return $invalid;
+    session_regenerate_id(true);
+    $_SESSION['student_portal'] = ['id' => $id, 'version' => hash('sha256', $account['password_hash']), 'expires' => time() + 3600];
+    return $dashboard;
+}
+
+function requireStudentPortal($pdo) {
+    $session = $_SESSION['student_portal'] ?? [];
+    if (($session['expires'] ?? 0) > time()) {
+        $stmt = $pdo->prepare('SELECT a.password_hash FROM student_portal_accounts a JOIN students s
+            ON s.student_id = ? AND s.is_active = 1 WHERE a.student_id = ? LIMIT 1');
+        $stmt->execute([$session['id'], $session['id']]);
+        $hash = $stmt->fetchColumn();
+        if ($hash && hash_equals($session['version'], hash('sha256', $hash))) return $session['id'];
+    }
+    throw new RuntimeException('กรุณาเข้าสู่ระบบนักเรียนอีกครั้ง');
+}
+
+function studentPortalDashboard($id, $pdo) {
+    header('Cache-Control: no-store');
+    $dashboard = getStudentClubData($id, $pdo);
+    if (!$dashboard['success']) return $dashboard;
+    $dashboard['scores'] = getStudentHistoryForTeacher($id, '', '', $pdo);
+    $stmt = $pdo->prepare('SELECT date, status FROM club_attendance WHERE student_id = ? AND club_name = ? ORDER BY date DESC');
+    $stmt->execute([$id, $dashboard['student']['club']]);
+    $dashboard['clubAttendance'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    return $dashboard;
 }
 
 function getStudentClubData($id, $pdo) {

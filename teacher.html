@@ -1787,6 +1787,13 @@
               <div id="rosterChangeHistory" class="mt-3 d-none"></div>
             </div>
 
+            <section class="card p-3 shadow-sm mb-4" aria-labelledby="studentPortalImportTitle">
+              <h6 id="studentPortalImportTitle" class="fw-bold">นำเข้ารหัสผ่านนักเรียน</h6>
+              <p id="studentPortalImportHelp" class="small text-muted">ไฟล์ CSV หัวตาราง student_id,citizen_id ครั้งละไม่เกิน 100 คน รหัสนักเรียนที่มีบัญชีแล้วจะถูกตั้งรหัสผ่านใหม่</p>
+              <label for="studentPortalCsv" class="form-label">ไฟล์รหัสผ่านนักเรียน</label>
+              <input id="studentPortalCsv" type="file" class="form-control mb-2" accept=".csv,text/csv" aria-describedby="studentPortalImportHelp">
+              <button type="button" class="btn btn-outline-primary align-self-start" onclick="importStudentPortalCsv(this)">นำเข้ารหัสผ่าน</button>
+            </section>
             <!-- ปรับห้องนักเรียนจำนวนมากในปีการศึกษาเดิม -->
             <div class="card p-3 shadow-sm mb-4" style="border-left:5px solid #0891b2 !important;border-radius:16px;">
               <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
@@ -4801,6 +4808,35 @@ function loadTeachersForClub() {
           google.script.run.withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadAcademicYearSetup(); })
             .withFailureHandler(err => Swal.fire('กู้คืนไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาด', 'error')).restoreAcademicYearBackup(batchId);
         });
+    }
+
+    async function importStudentPortalCsv(button) {
+      const input = document.getElementById('studentPortalCsv');
+      const file = input.files[0];
+      if (!file || file.size > 15000) {
+        return Swal.fire('กรุณาเลือกไฟล์ CSV ขนาดไม่เกิน 15 KB', '', 'warning');
+      }
+      const confirmation = await Swal.fire({
+        title: 'ยืนยันนำเข้ารหัสผ่านนักเรียน',
+        text: 'รายการที่มีบัญชีอยู่แล้วจะถูกตั้งรหัสผ่านใหม่',
+        showCancelButton: true,
+        confirmButtonText: 'นำเข้า',
+        cancelButtonText: 'ยกเลิก'
+      });
+      if (!confirmation.isConfirmed) return;
+      button.disabled = true;
+      const finish = result => {
+        button.disabled = false;
+        if (!result?.success) return Swal.fire('นำเข้าไม่สำเร็จ', result?.message || '', 'warning');
+        input.value = '';
+        Swal.fire('นำเข้าแล้ว ' + Number(result.count) + ' คน', '', 'success');
+      };
+      try {
+        const csv = await file.text();
+        google.script.run.withSuccessHandler(finish).withFailureHandler(finish).importStudentPortalPasswords(csv);
+      } catch {
+        finish({message: 'อ่านไฟล์ไม่ได้ กรุณาลองเลือกไฟล์ใหม่'});
+      }
     }
 
     function activityEscape(value) {
