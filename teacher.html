@@ -6170,18 +6170,25 @@ function loadTeachersForClub() {
         google.script.run.withSuccessHandler(res => {
           resetButton();
           if (preview.closed) return;
-          if (!res?.pdfBase64) return showError(res?.error || res?.message || 'ระบบไม่ได้ส่งไฟล์ PDF กลับมา');
+          if (!res?.html) return showError(res?.error || res?.message || 'ระบบไม่ได้ส่งหน้ารายงานกลับมา');
           try {
-            const bytes = Uint8Array.from(atob(res.pdfBase64), char => char.charCodeAt(0));
-            const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-            preview.location.replace(url);
-            const cleanup = window.setInterval(() => {
-              if (!preview.closed) return;
-              window.clearInterval(cleanup);
-              URL.revokeObjectURL(url);
-            }, 2000);
+            const doc = preview.document;
+            doc.open();
+            doc.write(res.html);
+            doc.close();
+            const style = doc.createElement('style');
+            style.textContent = '@media print { .club-report-actions { display: none !important; } }';
+            doc.head.append(style);
+            const actions = doc.createElement('div');
+            actions.className = 'club-report-actions';
+            const printButton = doc.createElement('button');
+            printButton.type = 'button';
+            printButton.textContent = 'พิมพ์ / บันทึกเป็น PDF';
+            printButton.addEventListener('click', () => preview.print());
+            actions.append(printButton);
+            doc.body.prepend(actions);
           } catch {
-            showError('ไม่สามารถอ่านไฟล์ PDF ได้');
+            showError('ไม่สามารถแสดงหน้ารายงานได้');
           }
         }).withFailureHandler(() => showError('โหลดรายชื่อสมาชิกไม่สำเร็จ กรุณาลองอีกครั้ง'))
           .generateAdminClubMembersPDF(clubName);

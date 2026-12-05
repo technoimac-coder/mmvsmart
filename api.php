@@ -4396,6 +4396,10 @@ function generateNoClubReportPDF($pdo) {
 }
 
 function generateAdminClubMembersPDF($clubName, $pdo) {
+    requireTeacherSession();
+    if (empty($_SESSION['is_admin']) && !checkIfClubAdmin($_SESSION['username'], $pdo)) {
+        return ['error' => 'บัญชีนี้ไม่มีสิทธิ์เปิดรายงานสมาชิกชุมนุม'];
+    }
     $reportRes = getAdminMembersByClub($clubName, $pdo);
     if (!$reportRes['success']) return ['error' => $reportRes['message']];
     
@@ -4403,18 +4407,19 @@ function generateAdminClubMembersPDF($clubName, $pdo) {
     if (empty($students)) return ['error' => 'ไม่พบข้อมูลสมาชิกในชุมนุมนี้'];
     
     $tableRows = "";
+    $escape = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     foreach ($students as $s) {
         $tableRows .= "<tr>
-            <td>{$s['id']}</td>
-            <td class='text-left' style='text-align:left; padding-left:8px;'>{$s['name']}</td>
-            <td>{$s['level']}/{$s['room']}</td>
+            <td>{$escape($s['id'])}</td>
+            <td class='text-left' style='text-align:left; padding-left:8px;'>{$escape($s['name'])}</td>
+            <td>{$escape($s['level'])}/{$escape($s['room'])}</td>
         </tr>";
     }
     
-    $html = "<html><head>" . getPdfHeader("โรงเรียนมกุฎเมืองราชวิทยาลัย") . "</head><body>
+    $html = "<!doctype html><html lang='th'><head><meta charset='utf-8'><title>รายงานรายชื่อสมาชิกชุมนุม</title>" . getPdfHeader("โรงเรียนมกุฎเมืองราชวิทยาลัย") . "</head><body>
       <h3>รายงานรายชื่อสมาชิกชุมนุม</h3>
-      <p style='margin-bottom: 4px;'><b>ชื่อชุมนุม:</b> {$clubName}</p>
-      <p style='margin-bottom: 10px;'><b>ครูที่ปรึกษา:</b> {$reportRes['teacher']} &nbsp;&nbsp;|&nbsp;&nbsp; <b>จำนวนสมาชิก:</b> " . count($students) . " คน</p>
+      <p style='margin-bottom: 4px;'><b>ชื่อชุมนุม:</b> {$escape($clubName)}</p>
+      <p style='margin-bottom: 10px;'><b>ครูที่ปรึกษา:</b> {$escape($reportRes['teacher'])} &nbsp;&nbsp;|&nbsp;&nbsp; <b>จำนวนสมาชิก:</b> " . count($students) . " คน</p>
       <table>
         <thead>
           <tr>
