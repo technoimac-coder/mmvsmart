@@ -71,6 +71,30 @@
       .club-card { margin-bottom: 12px; }
     }
 
+    .score-panel { border: 1px solid #e4e8f4; border-radius: 24px; background: #fff; overflow: hidden; }
+    .score-panel > summary {
+      display: flex; align-items: center; gap: .75rem; list-style: none;
+      padding: 1rem clamp(1rem, 3vw, 1.5rem); cursor: pointer;
+      color: #233564; background: linear-gradient(110deg, #eef3ff, #f8efff);
+    }
+    .score-panel > summary::-webkit-details-marker { display: none; }
+    .score-panel > summary:focus-visible { outline: 2px solid #485bb5; outline-offset: -4px; }
+    .score-chevron { margin-inline-start: auto; }
+    .score-panel[open] .score-chevron { transform: rotate(180deg); }
+    .score-card {
+      --score-ink: #373084; --score-bg: #f4f2ff; --score-border: #e1dcfa;
+      color: var(--score-ink); background: var(--score-bg);
+      border: 1px solid var(--score-border); border-radius: 18px; padding: 1rem;
+      min-width: 0; overflow-wrap: anywhere;
+    }
+    .score-card-merit { --score-ink: #205d47; --score-bg: #effaf4; --score-border: #d4eddf; }
+    .score-icon {
+      display: inline-grid; place-items: center; width: 2rem; height: 2rem;
+      flex: 0 0 2rem; border-radius: 10px; background: #fff; color: inherit;
+    }
+    .score-total { font-size: clamp(1.2rem, 3vw, 1.55rem); font-weight: 750; }
+    .score-history { list-style: none; padding: 0; margin: 0; color: #3c4a60; font-size: .875rem; }
+    .score-history li { padding: .55rem 0; border-top: 1px solid var(--score-border); }
   </style>
 </head>
 <body>
@@ -124,22 +148,28 @@
       </div>
   </div>
 
-  <details class="bg-white border rounded-4 shadow-sm p-3 p-md-4 mb-4">
-    <summary class="fw-bold text-primary">ข้อมูลของฉัน</summary>
-    <p id="studentScorePeriod" class="text-muted small mt-3 mb-3"></p>
+  <details class="score-panel shadow-sm mb-4" open>
+    <summary class="fw-bold">
+      <span class="score-icon" aria-hidden="true"><i class="fa-solid fa-chart-simple"></i></span>
+      ข้อมูลของฉัน
+      <i class="fa-solid fa-chevron-down score-chevron" aria-hidden="true"></i>
+    </summary>
+    <div class="p-3 p-md-4">
+    <p id="studentScorePeriod" class="text-muted small mb-3"></p>
     <div class="row g-3">
       <section class="col-12 col-md-6" aria-labelledby="studentConductTitle">
-        <div class="h-100 bg-light border rounded-3 p-3">
-          <h2 id="studentConductTitle" class="h6 fw-bold">คะแนนความประพฤติ</h2>
+        <div class="score-card h-100">
+          <h2 id="studentConductTitle" class="h6 fw-bold d-flex align-items-center gap-2"><span class="score-icon" aria-hidden="true"><i class="fa-solid fa-shield"></i></span>คะแนนความประพฤติ</h2>
           <div id="studentConduct"></div>
         </div>
       </section>
       <section class="col-12 col-md-6" aria-labelledby="studentMeritTitle">
-        <div class="h-100 bg-light border rounded-3 p-3">
-          <h2 id="studentMeritTitle" class="h6 fw-bold">คะแนนความดี</h2>
+        <div class="score-card score-card-merit h-100">
+          <h2 id="studentMeritTitle" class="h6 fw-bold d-flex align-items-center gap-2"><span class="score-icon" aria-hidden="true"><i class="fa-solid fa-star"></i></span>คะแนนความดี</h2>
           <div id="studentMerit"></div>
         </div>
       </section>
+    </div>
     </div>
   </details>
 
@@ -226,10 +256,10 @@
     const renderList = (id, title, items) => {
       const container = document.getElementById(id);
       const label = document.createElement('p');
-      label.className = 'fw-bold mb-2';
+      label.className = 'score-total mb-2';
       label.textContent = title;
       const list = document.createElement('ul');
-      list.className = 'small mb-0 ps-3';
+      list.className = 'score-history';
       for (const value of items.length ? items : ['ยังไม่มีรายการ']) {
         const item = document.createElement('li');
         item.textContent = value;
