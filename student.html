@@ -301,10 +301,13 @@
           <i class="fa-solid fa-circle-check fs-1 text-success"></i>
           <div>
             <h5 class="fw-bold mb-1">คุณได้ลงทะเบียนชุมนุมเรียบร้อยแล้ว</h5>
-            <p class="mb-0">ชุมนุมปัจจุบัน: <strong class="text-dark">${data.student.club}</strong> (ครูที่ปรึกษา: ${data.student.advisor || '-'})</p>
+            <p class="mb-1 text-break">ชุมนุมปัจจุบัน: <strong id="currentClubName" class="text-dark"></strong></p>
+            <p class="mb-0 text-break"><i class="fa-solid fa-chalkboard-user me-1" aria-hidden="true"></i> ครูที่ปรึกษา: <strong id="currentClubAdvisor" class="text-dark"></strong></p>
           </div>
         </div>
       `;
+      alertArea.querySelector('#currentClubName').textContent = data.student.club;
+      alertArea.querySelector('#currentClubAdvisor').textContent = data.student.advisor || 'ยังไม่ระบุ';
     } else {
       alertArea.innerHTML = `
         <div class="alert alert-warning border-0 shadow-sm rounded-4 p-4 d-flex align-items-center gap-3">
