@@ -3343,6 +3343,10 @@ function ensureStudentPortalAccounts($pdo) {
     ) ENGINE=InnoDB");
 }
 
+function normalizeStudentPortalPassword(string $password): string {
+    return strtoupper(preg_replace('/[\h-]+/u', '', $password) ?? '');
+}
+
 function importStudentPortalPasswords($csv, $pdo) {
     requireAdminSession();
     if (!is_string($csv) || strlen($csv) > 15000) {
@@ -3360,8 +3364,8 @@ function importStudentPortalPasswords($csv, $pdo) {
         $columns = array_map('trim', str_getcsv($line, ',', '"', ''));
         [$id, $password] = array_pad($columns, 2, '');
         // Accept grouped digits copied from the school's existing roster.
-        $password = preg_replace('/[\h-]+/u', '', $password) ?? '';
-        if (count($columns) !== 2 || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^\d{13}$/D', $password) || isset($rows[$id])) {
+        $password = normalizeStudentPortalPassword($password);
+        if (count($columns) !== 2 || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^[A-Z0-9]{13}$/D', $password) || isset($rows[$id])) {
             return ['success' => false, 'message' => 'รูปแบบข้อมูลไม่ถูกต้องหรือรหัสนักเรียนซ้ำที่แถว ' . ($index + 2)];
         }
         $find->execute([$id]);
@@ -3387,7 +3391,9 @@ function importStudentPortalPasswords($csv, $pdo) {
 function studentPortalLogin($id, $password, $pdo) {
     unset($_SESSION['student_portal']);
     $invalid = ['success' => false, 'message' => 'เข้าสู่ระบบไม่ได้ กรุณาตรวจข้อมูลหรือลองใหม่ภายหลัง'];
-    if (!is_string($id) || !is_string($password) || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^\d{13}$/D', $password)) return $invalid;
+    if (!is_string($id) || !is_string($password) || !preg_match('/^\d{1,64}$/D', $id)) return $invalid;
+    $password = normalizeStudentPortalPassword($password);
+    if (!preg_match('/^[A-Z0-9]{13}$/D', $password)) return $invalid;
     ensureStudentPortalAccounts($pdo);
     $pdo->beginTransaction();
     try {

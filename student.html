@@ -117,9 +117,9 @@
       <div class="mb-4">
         <label class="form-label small fw-bold">รหัสประจำตัวนักเรียน</label>
         <input type="text" id="stuId" class="form-control" inputmode="numeric" autocomplete="username">
-        <label for="stuPassword" class="form-label small fw-bold mt-3">รหัสผ่าน (เลขบัตรประชาชน 13 หลัก)</label>
+        <label for="stuPassword" class="form-label small fw-bold mt-3">รหัสผ่าน (เลขบัตรประชาชนหรือรหัสประจำตัว 13 ตัว)</label>
         <div class="input-group">
-          <input type="password" id="stuPassword" class="form-control" inputmode="numeric" maxlength="13" autocomplete="current-password" onkeydown="if(event.key === 'Enter') searchStudent()">
+          <input type="password" id="stuPassword" class="form-control" autocomplete="current-password" onkeydown="if(event.key === 'Enter') searchStudent()">
           <button type="button" id="stuPasswordToggle" class="btn btn-outline-secondary px-3" aria-controls="stuPassword" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน" onclick="setStudentPasswordVisible(document.getElementById('stuPassword').type === 'password')">
             <i class="fa-solid fa-eye" aria-hidden="true"></i>
           </button>
@@ -235,9 +235,9 @@
   function searchStudent() {
     const id = document.getElementById('stuId').value.trim();
     const passwordInput = document.getElementById('stuPassword');
-    const password = passwordInput.value;
-    if (!id || !/^\d{13}$/.test(password)) {
-      Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัสนักเรียนและรหัสผ่าน 13 หลัก', 'warning');
+    const password = passwordInput.value.replace(/[\p{Zs}\t\u180e-]+/gu, '');
+    if (!id || !/^[A-Za-z0-9]{13}$/.test(password)) {
+      Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัสนักเรียนและรหัสผ่าน 13 ตัว โดยไม่นับช่องว่างและขีดคั่น', 'warning');
       return;
     }
     passwordInput.value = '';
