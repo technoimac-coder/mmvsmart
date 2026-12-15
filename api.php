@@ -173,7 +173,7 @@ function routeAction($action, $args, $pdo) {
             return adminAddUser($args[0], $args[1], $args[2], $args[3] ?? '', $args[4] ?? '', $args[5] ?? null, $pdo);
             
         case 'adminAddStudent':
-            return adminAddStudent($args[0], $args[1], $args[2], $args[3], $args[4], $pdo);
+            return adminAddStudent($args[0], $args[1], $args[2], $args[3], $args[4], $pdo, $args[5] ?? '');
 
         case 'getAdminStudentsByRoom':
             return getAdminStudentsByRoom($args[0], $args[1], $args[2] ?? 'active', $pdo);
@@ -798,15 +798,39 @@ function adminAddUser($user, $pass, $name, $advisoryRoom, $headLevel, $avatarBas
     }
 }
 
-function adminAddStudent($no, $id, $name, $level, $room, $pdo) {
+function adminAddStudent($no, $id, $name, $level, $room, $pdo, string $portalPassword = '') {
     try {
         requireAdminSession();
+        $id = trim($id);
+        $hash = null;
+        if (trim($portalPassword) !== '') {
+            $normalized = normalizeStudentPortalPassword($portalPassword);
+            if (!preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^[A-Z0-9]{13}$/D', $normalized)) {
+                return ['success' => false, 'message' => 'รหัสนักเรียนต้องเป็นตัวเลข และเลขบัตรหรือรหัสประจำตัวต้องครบ 13 ตัว'];
+            }
+            $hash = password_hash($normalized, PASSWORD_DEFAULT);
+            ensureStudentPortalAccounts($pdo);
+        }
         $year = currentAcademicYear($pdo);
+        if ($hash !== null) $pdo->beginTransaction();
         $stmt = $pdo->prepare("INSERT INTO students (no, student_id, name, level, room, is_active, academic_year) VALUES (?, ?, ?, ?, ?, 1, ?) ON DUPLICATE KEY UPDATE no = VALUES(no), name = VALUES(name), level = VALUES(level), room = VALUES(room), is_active = 1, academic_year = VALUES(academic_year)");
-        $stmt->execute([$no, trim($id), trim($name), trim($level), trim($room), $year]);
+        $stmt->execute([$no, $id, trim($name), trim($level), trim($room), $year]);
+        if ($hash !== null) {
+            $account = $pdo->prepare("INSERT INTO student_portal_accounts (student_id, password_hash) VALUES (?, ?)");
+            $account->execute([$id, $hash]);
+            $pdo->commit();
+            return ['success' => true, 'message' => 'บันทึกรายชื่อนักเรียนและตั้งรหัสผ่านสำเร็จ'];
+        }
         return ['success' => true, 'message' => 'เพิ่มข้อมูลนักเรียนสำเร็จ!'];
-    } catch (Exception $e) {
-        return ['success' => false, 'message' => $e->getMessage()];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($e instanceof PDOException) {
+            $duplicate = (int)($e->errorInfo[1] ?? 0) === 1062;
+            return ['success' => false, 'message' => $duplicate
+                ? 'รหัสนักเรียนนี้มีบัญชีอยู่แล้ว หากต้องการตั้งรหัสผ่านใหม่ให้ใช้เมนูนำเข้ารหัสผ่านนักเรียน'
+                : 'บันทึกข้อมูลนักเรียนไม่สำเร็จ'];
+        }
+        return ['success' => false, 'message' => 'บันทึกข้อมูลนักเรียนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์และข้อมูล'];
     }
 }
 

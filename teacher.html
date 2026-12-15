@@ -1761,6 +1761,9 @@
                     <div class="col-8"><input type="text" id="adminStuId" class="form-control" placeholder="รหัสประจำตัว"></div>
                   </div>
                   <input type="text" id="adminStuName" class="form-control mb-2" placeholder="ชื่อ-นามสกุล">
+                  <label for="adminStuPortalPassword" class="form-label mb-1">เลขบัตรประชาชนหรือรหัสประจำตัว 13 ตัว</label>
+                  <input type="password" id="adminStuPortalPassword" class="form-control mb-1" autocomplete="new-password" aria-describedby="adminStuPortalPasswordHelp">
+                  <small id="adminStuPortalPasswordHelp" class="text-muted mb-2">ใช้ตั้งรหัสผ่าน MMV Student Space เว้นไว้ได้ถ้ายังไม่มีข้อมูล</small>
                   <div class="row g-2 mb-3">
                     <div class="col-6"><select id="adminStuLevel" class="form-select"><option value="">ชั้น</option><option value="ม.1">ม.1</option><option value="ม.2">ม.2</option><option value="ม.3">ม.3</option><option value="ม.4">ม.4</option><option value="ม.5">ม.5</option><option value="ม.6">ม.6</option></select></div>
                     <div class="col-6"><select id="adminStuRoom" class="form-select"><option value="">ห้อง</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></div>
@@ -4533,8 +4536,27 @@ function loadTeachersForClub() {
     function adminSubmitStudent() {
       const no = document.getElementById('adminStuNo').value, id = document.getElementById('adminStuId').value, name = document.getElementById('adminStuName').value, level = document.getElementById('adminStuLevel').value, room = document.getElementById('adminStuRoom').value;
       if(!no || !id || !name || !level || !room) { Swal.fire('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบถ้วน', 'warning'); return; }
-      const btn = document.getElementById('btnAdminAddStudent'); btn.innerText = 'กำลังบันทึก...'; btn.disabled = true;
-      google.script.run.withSuccessHandler(res => { Swal.fire(res.success?'สำเร็จ':'ผิดพลาด', res.message, res.success?'success':'error'); btn.innerText = 'บันทึกข้อมูลนักเรียน'; btn.disabled = false; if(res.success) { document.getElementById('adminStuNo').value = ''; document.getElementById('adminStuId').value = ''; document.getElementById('adminStuName').value = ''; } }).adminAddStudent(no, id, name, level, room);
+      const passwordInput = document.getElementById('adminStuPortalPassword');
+      const password = passwordInput.value.trim();
+      if (password && !/^[A-Za-z0-9]{13}$/.test(password.replace(/[\p{Zs}\t\u180e-]+/gu, ''))) {
+        return Swal.fire('ตรวจรหัสประจำตัว', 'กรุณากรอกให้ครบ 13 ตัวโดยไม่นับช่องว่างหรือขีดคั่น', 'warning');
+      }
+      const btn = document.getElementById('btnAdminAddStudent');
+      btn.innerText = 'กำลังบันทึก...';
+      btn.disabled = true;
+      const finish = result => {
+        btn.innerText = 'บันทึกข้อมูลนักเรียน';
+        btn.disabled = false;
+        const success = Boolean(result?.success);
+        Swal.fire(success ? 'สำเร็จ' : 'ผิดพลาด', result?.message || 'ไม่สามารถบันทึกได้', success ? 'success' : 'error');
+        if (success) {
+          for (const field of ['adminStuNo', 'adminStuId', 'adminStuName', 'adminStuPortalPassword']) {
+            document.getElementById(field).value = '';
+          }
+        }
+      };
+      google.script.run.withSuccessHandler(finish).withFailureHandler(finish)
+        .adminAddStudent(no, id.trim(), name, level, room, password);
     }
 
     function exportAllStudentsExcel() {
