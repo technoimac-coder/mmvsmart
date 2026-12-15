@@ -4957,26 +4957,33 @@ function loadTeachersForClub() {
       button.disabled = true;
       input.disabled = true;
       let saved = 0;
+      let skipped = 0;
+      let processed = 0;
       try {
-        while (saved < rows.length) {
-          progress.textContent = 'บันทึกแล้ว ' + saved + ' / ' + rows.length + ' คน กรุณาเปิดหน้านี้ไว้';
-          const batch = rows.slice(saved, saved + 100);
+        while (processed < rows.length) {
+          progress.textContent = 'ตรวจแล้ว ' + processed + ' / ' + rows.length + ' รายการ กรุณาเปิดหน้านี้ไว้';
+          const batch = rows.slice(processed, processed + 100);
           const csv = [header, ...batch].join('\n');
           const result = await new Promise((resolve, reject) => {
             google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).importStudentPortalPasswords(csv);
           });
-          if (!result?.success || Number(result.count) !== batch.length) {
+          const batchSaved = Number(result?.count);
+          const batchSkipped = Number(result?.skippedCount ?? 0);
+          if (!result?.success || !Number.isInteger(batchSaved) || !Number.isInteger(batchSkipped) ||
+              batchSaved < 0 || batchSkipped < 0 || batchSaved + batchSkipped !== batch.length) {
             throw new Error(result?.message || 'เซิร์ฟเวอร์ไม่ยืนยันผลการบันทึกชุดนี้');
           }
-          saved += batch.length;
+          saved += batchSaved;
+          skipped += batchSkipped;
+          processed += batch.length;
         }
         input.value = '';
-        progress.textContent = 'นำเข้าสำเร็จ ' + saved + ' คน';
-        Swal.fire(progress.textContent, '', 'success');
+        progress.textContent = 'บันทึก ' + saved + ' คน · ข้าม ' + skipped + ' คน';
+        Swal.fire('นำเข้าเสร็จแล้ว', progress.textContent + (skipped ? ' (ไม่พบในทะเบียนหรือเลิกใช้งาน)' : ''), skipped ? 'info' : 'success');
       } catch (error) {
-        progress.textContent = 'ยืนยันว่าบันทึกแล้ว ' + saved + ' คน หยุดที่ชุดเริ่มจากแถว ' + (saved + 2);
+        progress.textContent = 'ยืนยันว่าบันทึกแล้ว ' + saved + ' คน ข้าม ' + skipped + ' คน หยุดที่ชุดเริ่มจากแถว ' + (processed + 2);
         const message = String(error?.message || '');
-        const originalRow = message.replace(/แถว (\d+)/g, (_, row) => 'แถว ' + (saved + Number(row)));
+        const originalRow = message.replace(/แถว (\d+)/g, (_, row) => 'แถว ' + (processed + Number(row)));
         Swal.fire('นำเข้าหยุดกลางทาง', progress.textContent + (originalRow ? ' · ' + originalRow : ''), 'warning');
       } finally {
         input.disabled = false;

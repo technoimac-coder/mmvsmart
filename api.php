@@ -3359,21 +3359,26 @@ function importStudentPortalPasswords($csv, $pdo) {
         return ['success' => false, 'message' => 'ใช้หัวไฟล์ รหัสนักเรียน,เลขบัตรประชาชน และนำเข้าครั้งละ 1–100 คน'];
     }
     $rows = [];
+    $seen = [];
+    $skippedCount = 0;
     $find = $pdo->prepare('SELECT 1 FROM students WHERE student_id = ? AND is_active = 1 LIMIT 1');
     foreach ($lines as $index => $line) {
         $columns = array_map('trim', str_getcsv($line, ',', '"', ''));
         [$id, $password] = array_pad($columns, 2, '');
         // Accept grouped digits copied from the school's existing roster.
         $password = normalizeStudentPortalPassword($password);
-        if (count($columns) !== 2 || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^[A-Z0-9]{13}$/D', $password) || isset($rows[$id])) {
+        if (count($columns) !== 2 || !preg_match('/^\d{1,64}$/D', $id) || !preg_match('/^[A-Z0-9]{13}$/D', $password) || isset($seen[$id])) {
             return ['success' => false, 'message' => 'รูปแบบข้อมูลไม่ถูกต้องหรือรหัสนักเรียนซ้ำที่แถว ' . ($index + 2)];
         }
+        $seen[$id] = true;
         $find->execute([$id]);
         if (!$find->fetchColumn()) {
-            return ['success' => false, 'message' => 'ไม่พบนักเรียนที่ใช้งานอยู่ในแถว ' . ($index + 2)];
+            $skippedCount++;
+            continue;
         }
         $rows[$id] = password_hash($password, PASSWORD_DEFAULT);
     }
+    if (!$rows) return ['success' => true, 'count' => 0, 'skippedCount' => $skippedCount];
     ensureStudentPortalAccounts($pdo);
     $pdo->beginTransaction();
     try {
@@ -3385,7 +3390,7 @@ function importStudentPortalPasswords($csv, $pdo) {
         $pdo->rollBack();
         throw new RuntimeException('นำเข้ารหัสผ่านไม่สำเร็จ');
     }
-    return ['success' => true, 'count' => count($rows)];
+    return ['success' => true, 'count' => count($rows), 'skippedCount' => $skippedCount];
 }
 
 function studentPortalLogin($id, $password, $pdo) {
