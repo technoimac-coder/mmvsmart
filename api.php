@@ -837,11 +837,8 @@ function adminAddStudent($no, $id, $name, $level, $room, $pdo, string $portalPas
 }
 
 function logoutSession() {
-    // Revoke the persistent token as well as the PHP session.
-    if (!empty($_SESSION['username'])) {
-        global $pdo;
-        $pdo->prepare('DELETE FROM teacher_login_tokens WHERE username = ?')->execute([$_SESSION['username']]);
-    }
+    global $pdo;
+    revokeCurrentTeacherLoginToken($pdo);
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
@@ -871,12 +868,24 @@ function issueRememberLogin($username, $pdo) {
     $raw = bin2hex(random_bytes(32));
     $hash = hash('sha256', $raw);
     $expires = date('Y-m-d H:i:s', time() + 2592000);
-    $pdo->prepare('DELETE FROM teacher_login_tokens WHERE username = ? OR expires_at < NOW()')->execute([$username]);
+    $pdo->exec('DELETE FROM teacher_login_tokens WHERE expires_at < NOW()');
     $pdo->prepare('INSERT INTO teacher_login_tokens (username, token_hash, expires_at) VALUES (?, ?, ?)')->execute([$username, $hash, $expires]);
+    revokeCurrentTeacherLoginToken($pdo);
     setcookie('mmv_remember', $raw, [
         'expires' => time() + 2592000, 'path' => '/', 'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
         'httponly' => true, 'samesite' => 'Lax'
     ]);
+}
+
+function revokeCurrentTeacherLoginToken($pdo) {
+    $token = $_COOKIE['mmv_remember'] ?? '';
+    if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token)) return;
+    try {
+        $pdo->prepare('DELETE FROM teacher_login_tokens WHERE token_hash = ?')->execute([hash('sha256', $token)]);
+    } catch (PDOException $e) {
+        // Persistent login is optional, including on hosts where its table is unavailable.
+        error_log('Could not revoke the current teacher login token');
+    }
 }
 
 function restoreRememberLogin($pdo) {
