@@ -3364,16 +3364,22 @@ function getStudentsWithoutPortalPassword($level, $room, $pdo) {
     requireAdminSession();
     header('Cache-Control: no-store');
     if (!is_string($level) || !is_string($room) ||
-        !preg_match('/^ม\.[1-6]$/uD', $level) || !preg_match('/^[1-6]$/D', $room)) {
+        ($level !== '' && !preg_match('/^ม\.[1-6]$/uD', $level)) ||
+        ($room !== '' && !preg_match('/^[1-6]$/D', $room))) {
         return ['success' => false, 'message' => 'กรุณาเลือกชั้นและห้อง'];
     }
     ensureStudentPortalAccounts($pdo);
-    $stmt = $pdo->prepare("SELECT s.no, s.student_id, s.name,
+    $filters = [];
+    $params = [];
+    if ($level !== '') { $filters[] = 's.level = ?'; $params[] = $level; }
+    if ($room !== '') { $filters[] = 's.room = ?'; $params[] = $room; }
+    $where = $filters ? ' AND ' . implode(' AND ', $filters) : '';
+    $stmt = $pdo->prepare("SELECT s.no, s.student_id, s.name, s.level, s.room,
         EXISTS (SELECT 1 FROM student_portal_accounts a
                 WHERE a.student_id = CONVERT(s.student_id USING ascii) COLLATE ascii_bin) AS has_password
-        FROM students s WHERE s.is_active = 1 AND s.level = ? AND s.room = ?
-        ORDER BY CAST(s.no AS UNSIGNED), s.name, s.student_id");
-    $stmt->execute([$level, $room]);
+        FROM students s WHERE s.is_active = 1" . $where . "
+        ORDER BY s.level, CAST(s.room AS UNSIGNED), CAST(s.no AS UNSIGNED), s.name, s.student_id");
+    $stmt->execute($params);
     $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $missing = [];
     foreach ($students as $student) {

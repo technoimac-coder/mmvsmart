@@ -1830,21 +1830,21 @@
               <p id="studentPortalImportProgress" class="small text-muted mt-2 mb-0" role="status"></p>
               <hr>
               <h6 class="fw-bold">นักเรียนที่ยังไม่มีรหัสผ่าน</h6>
-              <form id="studentPortalMissingForm" class="row g-2 align-items-end mb-2" onsubmit="event.preventDefault(); loadStudentsWithoutPortalPassword(this)" onchange="clearStudentPortalMissingReport()">
+              <form id="studentPortalMissingForm" class="row g-2 align-items-end mb-2" onsubmit="event.preventDefault(); loadStudentsWithoutPortalPassword(this)" onchange="loadStudentsWithoutPortalPassword(this)">
                 <div class="col-6 col-sm-3">
                   <label for="studentPortalMissingLevel" class="form-label">ชั้น</label>
-                  <select class="form-select" id="studentPortalMissingLevel" required><option value="">เลือกชั้น</option><option>ม.1</option><option>ม.2</option><option>ม.3</option><option>ม.4</option><option>ม.5</option><option>ม.6</option></select>
+                  <select class="form-select" id="studentPortalMissingLevel"><option value="">ทุกระดับชั้น</option><option>ม.1</option><option>ม.2</option><option>ม.3</option><option>ม.4</option><option>ม.5</option><option>ม.6</option></select>
                 </div>
                 <div class="col-6 col-sm-3">
                   <label for="studentPortalMissingRoom" class="form-label">ห้อง</label>
-                  <select class="form-select" id="studentPortalMissingRoom" required><option value="">เลือกห้อง</option><option value="1">ห้อง 1</option><option value="2">ห้อง 2</option><option value="3">ห้อง 3</option><option value="4">ห้อง 4</option><option value="5">ห้อง 5</option><option value="6">ห้อง 6</option></select>
+                  <select class="form-select" id="studentPortalMissingRoom"><option value="">ทุกห้อง</option><option value="1">ห้อง 1</option><option value="2">ห้อง 2</option><option value="3">ห้อง 3</option><option value="4">ห้อง 4</option><option value="5">ห้อง 5</option><option value="6">ห้อง 6</option></select>
                 </div>
-                <div class="col-12 col-sm-auto"><button type="submit" class="btn btn-outline-primary">ตรวจรายห้อง</button></div>
+                <div class="col-12 col-sm-auto"><button type="submit" class="btn btn-outline-primary">รีเฟรชรายชื่อ</button></div>
               </form>
-              <p id="studentPortalMissingStatus" class="small text-muted mb-2" role="status">เลือกชั้นและห้องแล้วกดตรวจรายห้อง</p>
+              <p id="studentPortalMissingStatus" class="small text-muted mb-2" role="status"></p>
               <div id="studentPortalMissingTable" class="table-responsive" hidden>
                 <table class="table table-sm table-bordered mb-0">
-                  <thead><tr><th scope="col">เลขที่</th><th scope="col">รหัสนักเรียน</th><th scope="col">ชื่อ–สกุล</th></tr></thead>
+                  <thead><tr><th scope="col">ชั้น/ห้อง</th><th scope="col">เลขที่</th><th scope="col">รหัสนักเรียน</th><th scope="col">ชื่อ–สกุล</th></tr></thead>
                   <tbody id="studentPortalMissingRows"></tbody>
                 </table>
               </div>
@@ -3497,6 +3497,8 @@
             else button.removeAttribute('aria-current');
           });
           select.value = String(index);
+          const passwordReport = selected.panel.querySelector('#studentPortalMissingForm');
+          if (passwordReport) loadStudentsWithoutPortalPassword(passwordReport);
         };
         items.forEach(({ name }, index) => {
           const button = document.createElement('button');
@@ -4962,7 +4964,9 @@ function loadTeachersForClub() {
         });
     }
 
-    function clearStudentPortalMissingReport(message = 'เลือกชั้นและห้องแล้วกดตรวจรายห้อง') {
+    let studentPortalMissingRequest = 0;
+
+    function clearStudentPortalMissingReport(message) {
       document.getElementById('studentPortalMissingStatus').textContent = message;
       document.getElementById('studentPortalMissingTable').hidden = true;
       document.getElementById('studentPortalMissingRows').replaceChildren();
@@ -4971,25 +4975,24 @@ function loadTeachersForClub() {
     function loadStudentsWithoutPortalPassword(form) {
       const level = form.querySelector('#studentPortalMissingLevel').value;
       const room = form.querySelector('#studentPortalMissingRoom').value;
-      const controls = form.querySelectorAll('button, select');
-      controls.forEach(control => { control.disabled = true; });
+      const request = ++studentPortalMissingRequest;
       clearStudentPortalMissingReport('กำลังตรวจรายชื่อ…');
       const finish = result => {
-        controls.forEach(control => { control.disabled = false; });
+        if (request !== studentPortalMissingRequest) return;
         if (!result?.success) {
           clearStudentPortalMissingReport(result?.message || 'ตรวจรายชื่อไม่สำเร็จ กรุณาลองอีกครั้ง');
           return;
         }
         const students = result.students;
         const total = Number(result.total);
-        const classroom = level + '/' + room;
-        const status = !total ? 'ไม่พบนักเรียนที่ใช้งานในห้อง ' + classroom
-          : 'ห้อง ' + classroom + ' · มีรหัสผ่าน ' + (total - students.length) + ' คน · ยังไม่มี ' + students.length + ' คน';
+        const scope = room ? (level ? level + '/' + room : 'ห้อง ' + room + ' ทุกระดับชั้น') : (level ? level + ' ทุกห้อง' : 'ทุกห้อง');
+        const status = !total ? scope + ' · ไม่พบนักเรียนที่ใช้งาน'
+          : scope + ' · มีรหัสผ่าน ' + (total - students.length) + ' คน · ยังไม่มี ' + students.length + ' คน';
         document.getElementById('studentPortalMissingStatus').textContent = status;
         const tbody = document.getElementById('studentPortalMissingRows');
         students.forEach(student => {
           const row = tbody.insertRow();
-          [student.no, student.student_id, student.name].forEach(value => {
+          [student.level + '/' + student.room, student.no, student.student_id, student.name].forEach(value => {
             row.insertCell().textContent = value ?? '';
           });
         });
@@ -5035,7 +5038,8 @@ function loadTeachersForClub() {
       if (!confirmation.isConfirmed) return;
       button.disabled = true;
       input.disabled = true;
-      clearStudentPortalMissingReport('หลังนำเข้าเสร็จ กดตรวจรายห้องอีกครั้งเพื่อดูข้อมูลล่าสุด');
+      studentPortalMissingRequest++;
+      clearStudentPortalMissingReport('กำลังนำเข้ารหัสผ่าน…');
       let saved = 0;
       let skipped = 0;
       let processed = 0;
@@ -5068,6 +5072,7 @@ function loadTeachersForClub() {
       } finally {
         input.disabled = false;
         button.disabled = false;
+        loadStudentsWithoutPortalPassword(document.getElementById('studentPortalMissingForm'));
       }
     }
 
