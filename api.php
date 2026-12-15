@@ -4745,6 +4745,7 @@ function handleFaceApi($body, $pdo) {
 
 function adminUpdateSingleStudentAvatar($studentId, $base64Data, $pdo) {
     try {
+        requireAdminSession();
         if (!file_exists(__DIR__ . '/uploads/student_avatars')) {
             mkdir(__DIR__ . '/uploads/student_avatars', 0755, true);
         }

@@ -2785,7 +2785,7 @@
     // จัดการรูปภาพนักเรียน (Student Avatars)
     // ==========================================
     let selectedBulkStudentFiles = [];
-    let currentTargetStudentIdForUpload = null;
+    let currentStudentAvatarTarget = null;
 
     function openStudentAvatarModal() {
       const modal = new bootstrap.Modal(document.getElementById('studentAvatarModal'));
@@ -2825,9 +2825,9 @@
                       <div class="d-flex justify-content-between align-items-center mb-0.5">
                         <span class="badge bg-success bg-opacity-10 text-success fw-bold" style="font-size: 0.75rem;">เลขที่ ${s.no} | รหัส: ${s.id}</span>
                       </div>
-                      <div class="fw-bold text-dark text-truncate" style="font-size: 0.92rem;">${s.name}</div>
+                      <div class="fw-bold text-dark text-truncate student-avatar-name" style="font-size: 0.92rem;">${s.name}</div>
                       <div class="mt-1">
-                        <button class="btn btn-outline-success btn-sm py-0 px-2 fw-bold" style="font-size: 0.78rem;" onclick="chooseSingleStudentAvatar('${s.id}')">
+                        <button class="btn btn-outline-success btn-sm py-0 px-2 fw-bold" style="font-size: 0.78rem;" onclick="chooseSingleStudentAvatar(this)">
                           <i class="fas fa-camera me-1"></i> ${s.avatar ? 'เปลี่ยนรูป' : '+ เพิ่มรูป'}
                         </button>
                       </div>
@@ -2861,22 +2861,48 @@
       });
     }
 
-    function chooseSingleStudentAvatar(studentId) {
-      currentTargetStudentIdForUpload = studentId;
+    function chooseSingleStudentAvatar(button) {
+      const card = button.closest('.student-avatar-card');
+      currentStudentAvatarTarget = {
+        id: card.dataset.id,
+        name: card.querySelector('.student-avatar-name').textContent,
+        oldPhoto: card.querySelector('img')?.src
+      };
       document.getElementById('singleStudentAvatarInput').click();
     }
 
     async function handleSingleStudentAvatarFile(e) {
       const file = e.target.files[0];
-      if (!file || !currentTargetStudentIdForUpload) return;
+      const student = currentStudentAvatarTarget;
+      currentStudentAvatarTarget = null;
+      e.target.value = '';
+      if (!file || !student) return;
+
+      const base64 = await compressImageFile(file, 480, 0.85);
+      if (!base64) return Swal.fire('เปิดรูปไม่ได้', 'กรุณาเลือกไฟล์รูปใหม่', 'warning');
+
+      const photo = (url, label) => url
+        ? `<img src="${activityEscape(url)}" alt="${label}" style="width:100%;height:180px;object-fit:contain">`
+        : '<div class="text-muted py-5">ยังไม่มีรูปเดิม</div>';
+      const confirmation = await Swal.fire({
+        target: '#studentAvatarModal',
+        title: 'ตรวจรูปก่อนบันทึก',
+        html: `<p>${activityEscape(student.name)} · รหัส ${activityEscape(student.id)}</p>
+          <div class="row g-2">
+            <div class="col-6"><div class="fw-bold mb-2">รูปเดิม</div>${photo(student.oldPhoto, 'รูปเดิม')}</div>
+            <div class="col-6"><div class="fw-bold mb-2">รูปใหม่</div>${photo(base64, 'รูปใหม่')}</div>
+          </div>`,
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันบันทึกรูป',
+        cancelButtonText: 'ยกเลิก'
+      });
+      if (!confirmation.isConfirmed) return;
 
       Swal.fire({
         title: 'กำลังอัปโหลดรูปภาพนักเรียน...',
         allowOutsideClick: false,
         didOpen: () => { Swal.showLoading(); }
       });
-
-      const base64 = await compressImageFile(file, 480, 0.85);
 
       google.script.run
         .withSuccessHandler((res) => {
@@ -2890,8 +2916,7 @@
         .withFailureHandler((err) => {
           Swal.fire('ข้อผิดพลาด', err.message, 'error');
         })
-        .adminUpdateSingleStudentAvatar(currentTargetStudentIdForUpload, base64);
-      e.target.value = '';
+        .adminUpdateSingleStudentAvatar(student.id, base64);
     }
 
     function changeStudentAvatarClassroom() {
