@@ -167,7 +167,7 @@ function routeAction($action, $args, $pdo) {
             return adminUpdateSingleStudentAvatar($args[0], $args[1], $pdo);
             
         case 'bulkUploadStudentAvatars':
-            return bulkUploadStudentAvatars($args[0], $pdo);
+            return bulkUploadStudentAvatars($args[0], $args[1] ?? '', $args[2] ?? '', $pdo);
             
         case 'adminAddUser':
             return adminAddUser($args[0], $args[1], $args[2], $args[3] ?? '', $args[4] ?? '', $args[5] ?? null, $pdo);
@@ -4768,13 +4768,18 @@ function adminUpdateSingleStudentAvatar($studentId, $base64Data, $pdo) {
     }
 }
 
-function bulkUploadStudentAvatars($filesArray, $pdo) {
+function bulkUploadStudentAvatars($filesArray, $level, $room, $pdo) {
     try {
+        requireAdminSession();
+        if (!preg_match('/^ม\.[1-6]$/uD', $level) || !preg_match('/^[1-6]$/D', $room)) {
+            return ['success' => false, 'message' => 'กรุณาเลือกชั้นและห้องก่อนอัปโหลด'];
+        }
         if (!file_exists(__DIR__ . '/uploads/student_avatars')) {
             mkdir(__DIR__ . '/uploads/student_avatars', 0755, true);
         }
         
-        $stmt = $pdo->query("SELECT student_id, name FROM students WHERE is_active = 1");
+        $stmt = $pdo->prepare("SELECT student_id FROM students WHERE is_active = 1 AND level = ? AND room = ?");
+        $stmt->execute([$level, $room]);
         $students = $stmt->fetchAll();
         $studentIdMap = [];
         foreach ($students as $s) {
@@ -4784,7 +4789,7 @@ function bulkUploadStudentAvatars($filesArray, $pdo) {
         
         $updatedCount = 0;
         $unmatched = [];
-        $updateStmt = $pdo->prepare("UPDATE students SET avatar = ? WHERE student_id = ?");
+        $updateStmt = $pdo->prepare("UPDATE students SET avatar = ? WHERE student_id = ? AND is_active = 1 AND level = ? AND room = ?");
         
         foreach ($filesArray as $file) {
             $rawName = $file['name'] ?? '';
@@ -4794,35 +4799,28 @@ function bulkUploadStudentAvatars($filesArray, $pdo) {
             $cleanName = pathinfo($rawName, PATHINFO_FILENAME);
             $cleanName = trim($cleanName);
             
-            $targetStuId = null;
-            if (isset($studentIdMap[$cleanName])) {
-                $targetStuId = $studentIdMap[$cleanName];
-            } else {
-                foreach ($studentIdMap as $sid => $v) {
-                    if (strpos($cleanName, $sid) !== false) {
-                        $targetStuId = $sid;
-                        break;
-                    }
-                }
-            }
+            $targetStuId = $studentIdMap[$cleanName] ?? null;
             
             if ($targetStuId) {
                 $pos = strpos($base64Data, 'base64,');
                 $dataStr = ($pos !== false) ? substr($base64Data, $pos + 7) : $base64Data;
-                $imgBytes = base64_decode($dataStr);
+                $imgBytes = base64_decode($dataStr, true);
                 
-                if ($imgBytes) {
-                    $filename = 'stu_' . $targetStuId . '_' . time() . '.jpg';
+                if ($imgBytes && preg_match('/^[a-zA-Z0-9_-]+$/D', $targetStuId) &&
+                    (@getimagesizefromstring($imgBytes)[2] ?? null) === IMAGETYPE_JPEG) {
+                    $filename = 'stu_' . $targetStuId . '_' . bin2hex(random_bytes(8)) . '.jpg';
                     $filePath = __DIR__ . '/uploads/student_avatars/' . $filename;
-                    file_put_contents($filePath, $imgBytes);
-                    
-                    $avatarUrl = 'uploads/student_avatars/' . $filename;
-                    $updateStmt->execute([$avatarUrl, $targetStuId]);
-                    $updatedCount++;
+                    if (file_put_contents($filePath, $imgBytes) === strlen($imgBytes)) {
+                        $avatarUrl = 'uploads/student_avatars/' . $filename;
+                        $updateStmt->execute([$avatarUrl, $targetStuId, $level, $room]);
+                        if ($updateStmt->rowCount() > 0) {
+                            $updatedCount++;
+                            continue;
+                        }
+                    }
                 }
-            } else {
-                $unmatched[] = $rawName;
             }
+            $unmatched[] = $rawName;
         }
         
         return [

@@ -2184,32 +2184,20 @@
             </div>
           </div>
 
-          <!-- กล่องอัปโหลดรูปภาพกลุ่ม -->
-          <div class="card p-3 border-2 border-dashed border-success mb-3" style="background: #f0fdf4; border-radius: 14px;">
-            <label class="fw-bold text-success mb-2"><i class="fas fa-folder-open me-1"></i> เลือกไฟล์รูปภาพนักเรียนพร้อมกันหลายไฟล์ (Bulk Upload):</label>
-            <input type="file" id="bulkStudentAvatarFiles" multiple accept="image/*" class="form-control mb-2" onchange="previewBulkStudentAvatarSelection(event)">
-            <div id="bulkStudentAvatarSelectedCount" class="alert alert-info py-2 px-3 small fw-bold mb-2" style="display:none;"></div>
-            <button class="btn btn-success fw-bold w-100 shadow-sm" id="btnStartBulkStudentUpload" onclick="processBulkStudentAvatarUpload()" disabled>
-              <i class="fas fa-cloud-upload-alt me-1"></i> เริ่มต้นอัปโหลดและจับคู่ภาพนักเรียนอัตโนมัติ
-            </button>
-          </div>
-
-          <hr class="my-3">
-
           <!-- ตัวกรองรายห้อง -->
           <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-            <h6 class="fw-bold text-dark mb-0"><i class="fas fa-users text-success me-1"></i> ค้นหาและดูรูปถ่ายรายห้องเรียน</h6>
+            <h6 class="fw-bold text-dark mb-0"><i class="fas fa-users text-success me-1"></i> เลือกชั้นและห้องสำหรับอัปโหลดรูป</h6>
           </div>
 
           <div class="row g-2 mb-3">
             <div class="col-6 col-md-3">
-              <select id="adminStuAvatarLevel" class="form-select form-select-sm" onchange="loadAdminStudentAvatarsList()">
+              <select id="adminStuAvatarLevel" aria-label="ระดับชั้น" class="form-select form-select-sm" onchange="changeStudentAvatarClassroom()">
                 <option value="ม.1">ม.1</option><option value="ม.2">ม.2</option><option value="ม.3">ม.3</option>
                 <option value="ม.4">ม.4</option><option value="ม.5">ม.5</option><option value="ม.6">ม.6</option>
               </select>
             </div>
             <div class="col-6 col-md-3">
-              <select id="adminStuAvatarRoom" class="form-select form-select-sm" onchange="loadAdminStudentAvatarsList()">
+              <select id="adminStuAvatarRoom" aria-label="ห้องเรียน" class="form-select form-select-sm" onchange="changeStudentAvatarClassroom()">
                 <option value="1">ห้อง 1</option><option value="2">ห้อง 2</option><option value="3">ห้อง 3</option>
                 <option value="4">ห้อง 4</option><option value="5">ห้อง 5</option><option value="6">ห้อง 6</option>
               </select>
@@ -2219,6 +2207,12 @@
             </div>
           </div>
 
+          <div class="card p-3 border-success mb-3">
+            <label for="bulkStudentAvatarFiles" class="fw-bold text-success mb-2">เลือกไฟล์รูปนักเรียนในห้องนี้</label>
+            <input type="file" id="bulkStudentAvatarFiles" multiple accept="image/*" class="form-control mb-2" onchange="previewBulkStudentAvatarSelection(event)">
+            <div id="bulkStudentAvatarSelectedCount" class="alert alert-info py-2 px-3 small fw-bold mb-2" style="display:none;"></div>
+            <button type="button" class="btn btn-success fw-bold w-100" id="btnStartBulkStudentUpload" onclick="processBulkStudentAvatarUpload()" disabled>อัปโหลดรูปตามห้องเรียน</button>
+          </div>
           <div id="adminStudentAvatarGrid" class="row g-2" style="max-height: 360px; overflow-y: auto;">
             <div class="text-center py-4 text-muted col-12">เลือกระดับชั้นและห้องเพื่อดูรายชื่อนักเรียน</div>
           </div>
@@ -2900,6 +2894,13 @@
       e.target.value = '';
     }
 
+    function changeStudentAvatarClassroom() {
+      const input = document.getElementById('bulkStudentAvatarFiles');
+      input.value = '';
+      previewBulkStudentAvatarSelection({ target: input });
+      loadAdminStudentAvatarsList();
+    }
+
     function previewBulkStudentAvatarSelection(e) {
       selectedBulkStudentFiles = Array.from(e.target.files);
       const countEl = document.getElementById('bulkStudentAvatarSelectedCount');
@@ -2917,6 +2918,9 @@
 
     async function processBulkStudentAvatarUpload() {
       if (selectedBulkStudentFiles.length === 0) return;
+      const level = document.getElementById('adminStuAvatarLevel').value;
+      const room = document.getElementById('adminStuAvatarRoom').value;
+      const files = [...selectedBulkStudentFiles];
 
       const btn = document.getElementById('btnStartBulkStudentUpload');
       btn.disabled = true;
@@ -2924,21 +2928,24 @@
 
       Swal.fire({
         title: 'กำลังเตรียมรูปภาพนักเรียน...',
-        text: `กำลังย่อขนาดรูปภาพ 0/${selectedBulkStudentFiles.length} ไฟล์...`,
+        text: `ห้อง ${level}/${room} · กำลังย่อขนาดรูป ${files.length} ไฟล์`,
         allowOutsideClick: false,
         didOpen: () => { Swal.showLoading(); }
       });
 
       const processedFiles = [];
-      for (let i = 0; i < selectedBulkStudentFiles.length; i++) {
-        const file = selectedBulkStudentFiles[i];
+      let allUnmatched = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
         const base64 = await compressImageFile(file, 480, 0.82);
         if (base64) {
           processedFiles.push({ name: file.name, data: base64 });
+        } else {
+          allUnmatched.push(file.name);
         }
-        if ((i + 1) % 5 === 0 || i === selectedBulkStudentFiles.length - 1) {
+        if ((i + 1) % 5 === 0 || i === files.length - 1) {
           const swalText = document.querySelector('.swal2-html-container');
-          if (swalText) swalText.innerText = `กำลังย่อขนาดรูปภาพ ${i + 1}/${selectedBulkStudentFiles.length} ไฟล์...`;
+          if (swalText) swalText.innerText = `กำลังย่อขนาดรูปภาพ ${i + 1}/${files.length} ไฟล์...`;
         }
       }
 
@@ -2950,7 +2957,6 @@
       }
 
       let totalMatched = 0;
-      let allUnmatched = [];
 
       for (let b = 0; b < batches.length; b++) {
         const currentBatch = batches[b];
@@ -2966,16 +2972,19 @@
             google.script.run
               .withSuccessHandler(resolve)
               .withFailureHandler(reject)
-              .bulkUploadStudentAvatars(currentBatch);
+              .bulkUploadStudentAvatars(currentBatch, level, room);
           });
 
           if (res && res.success) {
-            totalMatched += (res.matchedCount || 0);
+            totalMatched += Number(res.updatedCount || 0);
             if (res.unmatchedFiles && res.unmatchedFiles.length > 0) {
               allUnmatched = allUnmatched.concat(res.unmatchedFiles);
             }
+          } else {
+            allUnmatched.push(...currentBatch.map(file => file.name));
           }
         } catch (err) {
+          allUnmatched.push(...currentBatch.map(file => file.name));
           console.error('Batch upload error:', err);
         }
       }
@@ -2984,14 +2993,14 @@
       btn.innerHTML = '<i class="fas fa-cloud-upload-alt me-1"></i> เริ่มต้นอัปโหลดและจับคู่ภาพนักเรียนอัตโนมัติ';
 
       Swal.fire({
-        icon: 'success',
+        icon: allUnmatched.length ? 'warning' : 'success',
         title: 'อัปโหลดเสร็จสิ้น!',
         html: `
-          <p class="mb-2">อัปโหลดและจับคู่รูปภาพนักเรียนสำเร็จ <b>${totalMatched}</b> จากทั้งหมด <b>${processedFiles.length}</b> ไฟล์</p>
+          <p class="mb-2">ห้อง ${activityEscape(level)}/${activityEscape(room)} · อัปโหลดสำเร็จ <b>${totalMatched}</b> จากทั้งหมด <b>${files.length}</b> ไฟล์</p>
           ${allUnmatched.length > 0 ? 
             `<div class="alert alert-warning text-start small mb-0 py-2" style="max-height: 140px; overflow-y: auto;">
-              <b>⚠️ ไฟล์ที่ไม่ตรงกับรหัสนักเรียน (${allUnmatched.length} ไฟล์):</b><br>
-              ${allUnmatched.join(', ')}
+              <b>ไฟล์ที่บันทึกไม่สำเร็จ (${allUnmatched.length} ไฟล์):</b><br>
+              ${allUnmatched.map(activityEscape).join(', ')}
             </div>` : ''}
         `,
         confirmButtonText: 'ตกลง'
