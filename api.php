@@ -331,6 +331,8 @@ function routeAction($action, $args, $pdo) {
             
         case 'getStudentsWithoutPortalPassword':
             return getStudentsWithoutPortalPassword($args[0] ?? '', $args[1] ?? '', $pdo);
+        case 'setMissingStudentPortalPassword':
+            return setMissingStudentPortalPassword($args[0] ?? '', $args[1] ?? '', $pdo);
         case 'importStudentPortalPasswords':
             return importStudentPortalPasswords($args[0] ?? '', $pdo);
         case 'studentPortalLogin':
@@ -3398,6 +3400,29 @@ function ensureStudentPortalAccounts($pdo) {
         attempts INT NOT NULL DEFAULT 0,
         blocked_until BIGINT NOT NULL DEFAULT 0
     ) ENGINE=InnoDB");
+}
+
+function setMissingStudentPortalPassword($id, $password, $pdo) {
+    requireAdminSession();
+    if (!is_string($id) || !is_string($password) || !preg_match('/^\d{1,64}$/D', $id)) {
+        return ['success' => false, 'message' => 'รหัสนักเรียนหรือรหัสผ่านไม่ถูกต้อง'];
+    }
+    $normalized = normalizeStudentPortalPassword($password);
+    if (!preg_match('/^[A-Z0-9]{13}$/D', $normalized)) {
+        return ['success' => false, 'message' => 'กรอกรหัสประจำตัวให้ครบ 13 ตัว โดยไม่นับช่องว่างและขีดคั่น'];
+    }
+    ensureStudentPortalAccounts($pdo);
+    try {
+        $stmt = $pdo->prepare('INSERT INTO student_portal_accounts (student_id, password_hash)
+            SELECT ?, ? FROM students WHERE student_id = ? AND is_active = 1 LIMIT 1');
+        $stmt->execute([$id, password_hash($normalized, PASSWORD_DEFAULT), $id]);
+        if (!$stmt->rowCount()) return ['success' => false, 'message' => 'ไม่พบนักเรียนที่มีสถานะใช้งาน'];
+        return ['success' => true];
+    } catch (PDOException $e) {
+        return ['success' => false, 'message' => (int)($e->errorInfo[1] ?? 0) === 1062
+            ? 'นักเรียนคนนี้มีรหัสผ่านแล้ว กรุณารีเฟรชรายชื่อ'
+            : 'บันทึกรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง'];
+    }
 }
 
 function normalizeStudentPortalPassword(string $password): string {

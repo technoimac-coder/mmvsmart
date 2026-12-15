@@ -1840,7 +1840,7 @@
               <p id="studentPortalMissingStatus" class="small text-muted mb-2" role="status"></p>
               <div id="studentPortalMissingTable" class="table-responsive" hidden>
                 <table class="table table-sm table-bordered mb-0">
-                  <thead><tr><th scope="col">ชั้น/ห้อง</th><th scope="col">เลขที่</th><th scope="col">รหัสนักเรียน</th><th scope="col">ชื่อ–สกุล</th></tr></thead>
+                  <thead><tr><th scope="col">ชั้น/ห้อง</th><th scope="col">เลขที่</th><th scope="col">รหัสนักเรียน</th><th scope="col">ชื่อ–สกุล</th><th scope="col">จัดการ</th></tr></thead>
                   <tbody id="studentPortalMissingRows"></tbody>
                 </table>
               </div>
@@ -4993,11 +4993,50 @@ function loadTeachersForClub() {
           [student.level + '/' + student.room, student.no, student.student_id, student.name].forEach(value => {
             row.insertCell().textContent = value ?? '';
           });
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-sm btn-outline-primary';
+          button.textContent = 'ตั้งรหัสผ่าน';
+          button.addEventListener('click', () => setMissingStudentPassword(student, form));
+          row.insertCell().append(button);
         });
         document.getElementById('studentPortalMissingTable').hidden = students.length === 0;
       };
       google.script.run.withSuccessHandler(finish).withFailureHandler(finish)
         .getStudentsWithoutPortalPassword(level, room);
+    }
+
+    async function setMissingStudentPassword(student, form) {
+      const result = await Swal.fire({
+        title: 'ตั้งรหัสผ่านนักเรียน',
+        text: student.name + ' · รหัสนักเรียน ' + student.student_id,
+        input: 'password',
+        inputLabel: 'เลขบัตรประชาชนหรือรหัสประจำตัว 13 ตัว',
+        inputAttributes: { autocomplete: 'new-password' },
+        showCancelButton: true,
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        confirmButtonText: 'บันทึก',
+        cancelButtonText: 'ยกเลิก',
+        preConfirm: password => {
+          const value = password.replace(/[\p{Zs}\t\u180e-]+/gu, '');
+          if (!/^[A-Za-z0-9]{13}$/.test(value)) {
+            Swal.showValidationMessage('กรอกรหัสประจำตัวให้ครบ 13 ตัว โดยไม่นับช่องว่างและขีดคั่น');
+            return false;
+          }
+          return new Promise(resolve => {
+            const finish = response => {
+              if (!response?.success) Swal.showValidationMessage(activityEscape(response?.message || 'บันทึกรหัสผ่านไม่สำเร็จ'));
+              resolve(Boolean(response?.success));
+            };
+            google.script.run.withSuccessHandler(finish).withFailureHandler(finish)
+              .setMissingStudentPortalPassword(String(student.student_id), value);
+          });
+        }
+      });
+      if (!result.isConfirmed) return;
+      loadStudentsWithoutPortalPassword(form);
+      Swal.fire('ตั้งรหัสผ่านสำเร็จ', '', 'success');
     }
 
     async function importStudentPortalCsv(button) {
