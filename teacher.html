@@ -618,6 +618,23 @@
       overflow-wrap: break-word;
     }
     
+    #tableAdminDeductLog, #tableAdminRewardLog {
+      table-layout: auto !important;
+      min-width: 48rem;
+    }
+    :is(#divAdminDeductLog, #divAdminRewardLog) {
+      overflow-x: auto;
+    }
+    :is(#tableAdminDeductLog, #tableAdminRewardLog) :is(th, td):nth-child(2) {
+      min-width: 15rem;
+      white-space: nowrap;
+    }
+    :is(#tableAdminDeductLog, #tableAdminRewardLog) tbody td:nth-child(3) {
+      min-width: 12rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     /* Clean Solid Soft Thematic Table Headers (No Gradients) */
     #dashDeductTable thead th, #tableAdminDeductLog thead th { 
       background-color: #fee2e2 !important; 
@@ -1972,7 +1989,7 @@
                 <div class="col-4"><button class="btn btn-info text-white w-100 fw-bold shadow-sm" onclick="loadAdminLogs()">🔄 โหลด</button></div>
               </div>
               <div class="table-container" id="divAdminDeductLog">
-                <table class="table table-bordered table-sm mb-0" id="tableAdminDeductLog"><thead style="background-color: #f8d7da;"><tr><th style="width:20%">เวลา</th><th style="width:25%">นักเรียน</th><th style="width:25%">เหตุผล</th><th style="width:10%">แต้ม</th><th style="width:20%">ครู</th></tr></thead><tbody><tr><td colspan="5" class="text-center text-muted">กดโหลดข้อมูล</td></tr></tbody></table>
+                <table class="table table-bordered table-sm mb-0" id="tableAdminDeductLog"><thead style="background-color: #f8d7da;"><tr><th>เวลา</th><th>นักเรียน</th><th>เหตุผล</th><th>แต้ม</th><th>ครู</th><th>จัดการ</th></tr></thead><tbody><tr><td colspan="6" class="text-center text-muted">กดโหลดข้อมูล</td></tr></tbody></table>
               </div>
               <div class="table-container" id="divAdminRewardLog" style="display:none;">
                 <table class="table table-bordered table-sm mb-0" id="tableAdminRewardLog"><thead style="background-color: #d1e7dd;"><tr><th style="width:20%">เวลา</th><th style="width:25%">นักเรียน</th><th style="width:25%">เหตุผล</th><th style="width:10%">แต้ม</th><th style="width:20%">ครู</th></tr></thead><tbody><tr><td colspan="5" class="text-center text-muted">กดโหลดข้อมูล</td></tr></tbody></table>
@@ -6155,13 +6172,75 @@ function loadTeachersForClub() {
     }
     function loadAdminLogs() {
       const tDeduct = document.querySelector('#tableAdminDeductLog tbody'), tReward = document.querySelector('#tableAdminRewardLog tbody');
-      tDeduct.innerHTML = '<tr><td colspan="5" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>'; tReward.innerHTML = '<tr><td colspan="5" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>';
+      tDeduct.innerHTML = '<tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>';
+      tReward.innerHTML = '<tr><td colspan="5" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>';
       google.script.run.withSuccessHandler(res => {
-        if(!res.deductions || res.deductions.length === 0) { tDeduct.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">ยังไม่มีประวัติการหักคะแนน</td></tr>'; } 
-        else { tDeduct.innerHTML = res.deductions.map(log => `<tr><td style="font-size:0.75rem;">${log.date}</td><td style="font-size:0.85rem; text-align:left;">${log.stuName}<br><small class="text-muted">${log.classInfo}</small></td><td style="font-size:0.85rem; text-align:left;">${log.reason}</td><td class="text-danger fw-bold text-center">-${log.points}</td><td style="font-size:0.85rem; text-align:center;">ครู${log.teacher}</td></tr>`).join(''); }
+        renderAdminDeductionLogs(tDeduct, res.deductions || []);
         if(!res.rewards || res.rewards.length === 0) { tReward.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">ยังไม่มีประวัติการบวกคะแนน</td></tr>'; } 
         else { tReward.innerHTML = res.rewards.map(log => `<tr><td style="font-size:0.75rem;">${log.date}</td><td style="font-size:0.85rem; text-align:left;">${log.stuName}<br><small class="text-muted">${log.classInfo}</small></td><td style="font-size:0.85rem; text-align:left;">${log.reason}</td><td class="text-success fw-bold text-center">+${log.points}</td><td style="font-size:0.85rem; text-align:center;">ครู${log.teacher}</td></tr>`).join(''); }
+      }).withFailureHandler(error => {
+        tDeduct.innerHTML = '<tr><td colspan="6" class="text-center text-danger">โหลดข้อมูลไม่สำเร็จ</td></tr>';
+        tReward.innerHTML = '<tr><td colspan="5" class="text-center text-danger">โหลดข้อมูลไม่สำเร็จ</td></tr>';
+        Swal.fire('โหลดประวัติไม่สำเร็จ', error?.message || 'กรุณาลองใหม่อีกครั้ง', 'error');
       }).getAdminLogs(getGlobalAcademicPeriod().academicYear, getGlobalAcademicPeriod().semester);
+    }
+
+    function renderAdminDeductionLogs(tbody, logs) {
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">ยังไม่มีประวัติการหักคะแนน</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map((log, index) => {
+        const details = log.cancelledAt
+          ? `<div class="small text-muted mt-1">ยกเลิกโดย ${activityEscape(log.cancelledBy)} · ${activityEscape(log.cancelledAt)}<br>${activityEscape(log.cancelledReason)}</div>`
+          : '';
+        const action = log.cancelledAt
+          ? '<span class="badge text-bg-secondary">ยกเลิกแล้ว</span>'
+          : `<button type="button" class="btn btn-sm btn-outline-danger text-nowrap" data-deduction-index="${index}">ยกเลิกรายการ</button>`;
+        return `<tr><td class="small">${activityEscape(log.date)}</td>
+          <td class="text-start">${activityEscape(log.stuName)}<br><small class="text-muted">${activityEscape(log.classInfo)}</small></td>
+          <td class="text-start">${activityEscape(log.reason)}${details}</td>
+          <td class="${log.cancelledAt ? 'text-muted text-decoration-line-through' : 'text-danger fw-bold'}">-${activityEscape(log.points)}</td>
+          <td>${activityEscape(log.teacher)}</td><td>${action}</td></tr>`;
+      }).join('');
+      tbody.querySelectorAll('button[data-deduction-index]').forEach(button => {
+        button.onclick = () => cancelAdminDeduction(logs[Number(button.dataset.deductionIndex)]);
+      });
+    }
+
+    async function cancelAdminDeduction(log) {
+      const result = await Swal.fire({
+        title: 'ยืนยันยกเลิกการหักคะแนน',
+        html: `<p class="mb-1"><strong>${activityEscape(log.stuName)}</strong> (${activityEscape(log.studentId)} · ${activityEscape(log.classInfo)})</p>
+          <p class="small mb-2">${activityEscape(log.date)} · ${activityEscape(log.reason)}</p>
+          <p>คืนคะแนนความประพฤติ ${activityEscape(log.points)} แต้ม</p>`,
+        input: 'textarea',
+        inputLabel: 'เหตุผลที่ยกเลิกรายการ',
+        inputAttributes: { maxlength: '500' },
+        showCancelButton: true,
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        allowEscapeKey: () => !Swal.isLoading(),
+        confirmButtonText: 'ยืนยันคืนคะแนน',
+        cancelButtonText: 'กลับ',
+        preConfirm: value => {
+          const reason = value.trim();
+          if (!reason) {
+            Swal.showValidationMessage('กรุณาระบุเหตุผลที่ยกเลิกรายการ');
+            return false;
+          }
+          return new Promise(resolve => {
+            const finish = response => {
+              if (!response?.success) Swal.showValidationMessage(activityEscape(response?.message || 'ยกเลิกรายการไม่สำเร็จ'));
+              resolve(Boolean(response?.success));
+            };
+            google.script.run.withSuccessHandler(finish).withFailureHandler(finish).adminCancelDeduction(log.id, reason);
+          });
+        }
+      });
+      if (!result.isConfirmed) return;
+      loadAdminLogs();
+      Swal.fire('คืนคะแนนแล้ว', '', 'success');
     }
     
     function viewStudentHistory(stuId, stuName, type) {

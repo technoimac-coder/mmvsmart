@@ -213,6 +213,8 @@ function routeAction($action, $args, $pdo) {
             
         case 'getAdminLogs':
             return getAdminLogs($args[0] ?? '', $args[1] ?? '', $pdo);
+        case 'adminCancelDeduction':
+            return adminCancelDeduction($args[0] ?? '', $args[1] ?? '', $pdo);
             
         case 'resetNewTermData':
             return resetNewTermData($args[0], $args[1] ?? '', $pdo);
@@ -2287,15 +2289,57 @@ function restoreAcademicYearBackup($batchId, $pdo) {
     }
 }
 
+function ensureDeductionCancellationSchema($pdo) {
+    static $ready = false;
+    if ($ready) return;
+
+    if (!$pdo->query("SHOW COLUMNS FROM deductions WHERE Field = 'cancelled_reason'")->fetch()) {
+        $pdo->exec("ALTER TABLE deductions
+            ADD COLUMN IF NOT EXISTS cancelled_at DATETIME NULL,
+            ADD COLUMN IF NOT EXISTS cancelled_by VARCHAR(191) NULL,
+            ADD COLUMN IF NOT EXISTS cancelled_reason VARCHAR(500) NULL");
+    }
+    $ready = true;
+}
+
+function adminCancelDeduction($id, $reason, $pdo) {
+    $adminName = requireAdminSession();
+    $reason = is_string($reason) ? trim($reason) : '';
+    if (!is_string($id) || !preg_match('/^[1-9][0-9]*$/D', $id) || strlen($id) > 20 ||
+        $reason === '' || mb_strlen($reason, 'UTF-8') > 500) {
+        return ['success' => false, 'message' => 'กรุณาระบุรายการและเหตุผลการยกเลิกไม่เกิน 500 ตัวอักษร'];
+    }
+
+    ensureDeductionCancellationSchema($pdo);
+    $stmt = $pdo->prepare("UPDATE deductions
+        SET cancelled_at = NOW(), cancelled_by = ?, cancelled_reason = ?
+        WHERE id = ? AND cancelled_at IS NULL");
+    $stmt->execute([$adminName, $reason, $id]);
+    if ($stmt->rowCount() !== 1) {
+        return ['success' => false, 'message' => 'ไม่พบรายการ หรือรายการนี้ถูกยกเลิกแล้ว'];
+    }
+
+    return ['success' => true];
+}
+
 function getAdminLogs($academicYear, $semester, $pdo) {
+    requireAdminSession();
+    ensureDeductionCancellationSchema($pdo);
     $deductions = [];
     $rewards = [];
     [$academicYear, $semester, $periodStart, $periodEnd] = academicPeriodBounds($academicYear, $semester, $pdo);
 
-    $stmtD = $pdo->prepare("SELECT datetime, level, room, name, reason, points, teacher_name FROM deductions WHERE datetime BETWEEN ? AND ? ORDER BY datetime DESC");
+    $stmtD = $pdo->prepare("SELECT id, datetime, student_id, level, room, name, reason, points, teacher_name,
+        cancelled_at, cancelled_by, cancelled_reason
+        FROM deductions WHERE datetime BETWEEN ? AND ? ORDER BY datetime DESC, id DESC");
     $stmtD->execute([$periodStart, $periodEnd]);
     while ($row = $stmtD->fetch()) {
         $deductions[] = [
+            'id' => (string)$row['id'],
+            'studentId' => $row['student_id'],
+            'cancelledAt' => $row['cancelled_at'],
+            'cancelledBy' => $row['cancelled_by'],
+            'cancelledReason' => $row['cancelled_reason'],
             'date' => $row['datetime'],
             'classInfo' => $row['level'] . '/' . $row['room'],
             'stuName' => $row['name'],
@@ -2781,7 +2825,8 @@ function getRoomDeductionReport($level, $room, $teacherName, $academicYear, $sem
     
     // Query deductions
     [, , $periodStart, $periodEnd] = academicPeriodBounds($academicYear, $semester, $pdo);
-    $stmtD = $pdo->prepare("SELECT student_id, SUM(points) as pts FROM deductions WHERE level = ? AND room = ? AND datetime BETWEEN ? AND ? GROUP BY student_id");
+    ensureDeductionCancellationSchema($pdo);
+    $stmtD = $pdo->prepare("SELECT student_id, SUM(points) as pts FROM deductions WHERE level = ? AND room = ? AND datetime BETWEEN ? AND ? AND cancelled_at IS NULL GROUP BY student_id");
     $stmtD->execute([$level, $room, $periodStart, $periodEnd]);
     
     while ($row = $stmtD->fetch()) {
@@ -3095,7 +3140,12 @@ function getMyLogs($tableName, $teacherName, $academicYear, $semester, $pdo) {
     $table = (strtolower($tableName) === 'rewards') ? 'rewards' : 'deductions';
     
     [, , $periodStart, $periodEnd] = academicPeriodBounds($academicYear, $semester, $pdo);
-    $stmt = $pdo->prepare("SELECT datetime, level, room, name, reason, points FROM {$table} WHERE teacher_name = ? AND datetime BETWEEN ? AND ? ORDER BY datetime DESC LIMIT 30");
+    $activeDeduction = '';
+    if ($table === 'deductions') {
+        ensureDeductionCancellationSchema($pdo);
+        $activeDeduction = ' AND cancelled_at IS NULL';
+    }
+    $stmt = $pdo->prepare("SELECT datetime, level, room, name, reason, points FROM {$table} WHERE teacher_name = ? AND datetime BETWEEN ? AND ?{$activeDeduction} ORDER BY datetime DESC LIMIT 30");
     $stmt->execute([$teacherName, $periodStart, $periodEnd]);
     
     $results = [];
@@ -3193,7 +3243,8 @@ function getStudentHistoryForTeacher($stuId, $academicYear, $semester, $pdo) {
     $history['academicYear'] = $resolvedYear;
     $history['semester'] = $resolvedSemester;
 
-    $stmtD = $pdo->prepare("SELECT datetime, reason, points FROM deductions WHERE student_id = ? AND datetime BETWEEN ? AND ? ORDER BY datetime DESC");
+    ensureDeductionCancellationSchema($pdo);
+    $stmtD = $pdo->prepare("SELECT datetime, reason, points FROM deductions WHERE student_id = ? AND datetime BETWEEN ? AND ? AND cancelled_at IS NULL ORDER BY datetime DESC");
     $stmtD->execute([$stuId, $periodStart, $periodEnd]);
     while ($row = $stmtD->fetch()) {
         $history['deductions'][] = [
