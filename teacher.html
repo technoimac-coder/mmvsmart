@@ -6267,8 +6267,8 @@ function loadTeachersForClub() {
       const select = document.getElementById('adminSearchClubSelect');
       const clubName = select.value;
       if (!clubName) return Swal.fire('กรุณาเลือกชุมนุมก่อน', '', 'info');
-      const result = await Swal.fire({
-        title: 'เพิ่มนักเรียนเข้าชุมนุม',
+      const lookup = await Swal.fire({
+        title: 'ค้นหานักเรียน',
         text: clubName,
         input: 'text',
         inputLabel: 'รหัสนักเรียน',
@@ -6276,7 +6276,7 @@ function loadTeachersForClub() {
         showLoaderOnConfirm: true,
         allowOutsideClick: () => !Swal.isLoading(),
         allowEscapeKey: () => !Swal.isLoading(),
-        confirmButtonText: 'เพิ่มนักเรียน',
+        confirmButtonText: 'ค้นหา',
         cancelButtonText: 'ยกเลิก',
         preConfirm: value => {
           const id = value.trim();
@@ -6286,12 +6286,38 @@ function loadTeachersForClub() {
           }
           return new Promise(resolve => {
             const finish = response => {
-              if (!response?.success) Swal.showValidationMessage(activityEscape(response?.message || 'เพิ่มนักเรียนไม่สำเร็จ'));
-              resolve(Boolean(response?.success));
+              if (response?.success && response.student) return resolve(response.student);
+              Swal.showValidationMessage(activityEscape(response?.message || 'ค้นหานักเรียนไม่สำเร็จ'));
+              resolve(false);
             };
-            google.script.run.withSuccessHandler(finish).withFailureHandler(finish).addStudentToClubManual(clubName, id);
+            google.script.run.withSuccessHandler(finish).withFailureHandler(finish).previewStudentForManualClubAdd(id);
           });
         }
+      });
+      if (!lookup.isConfirmed) return;
+
+      const student = lookup.value;
+      const result = await Swal.fire({
+        title: 'ตรวจสอบข้อมูลก่อนเพิ่ม',
+        html: `<dl class="text-start mb-0">
+          <dt>รหัสนักเรียน</dt><dd>${activityEscape(student.student_id)}</dd>
+          <dt>ชื่อ–นามสกุล</dt><dd>${activityEscape(student.name)}</dd>
+          <dt>ชั้น/ห้อง</dt><dd>${activityEscape(student.level)}/${activityEscape(student.room)}</dd>
+          <dt>ชุมนุมปลายทาง</dt><dd class="mb-0">${activityEscape(clubName)}</dd>
+        </dl>`,
+        showCancelButton: true,
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        allowEscapeKey: () => !Swal.isLoading(),
+        confirmButtonText: 'ยืนยันเพิ่มนักเรียน',
+        cancelButtonText: 'ยกเลิก',
+        preConfirm: () => new Promise(resolve => {
+          const finish = response => {
+            if (!response?.success) Swal.showValidationMessage(activityEscape(response?.message || 'เพิ่มนักเรียนไม่สำเร็จ'));
+            resolve(Boolean(response?.success));
+          };
+          google.script.run.withSuccessHandler(finish).withFailureHandler(finish).addStudentToClubManual(clubName, String(student.student_id));
+        })
       });
       if (!result.isConfirmed) return;
       if (select.value === clubName) fetchAdminClubMembers();

@@ -416,6 +416,23 @@ function routeAction($action, $args, $pdo) {
         case 'clubAdminUpdateTeacherName':
             return clubAdminUpdateTeacherName($args[0], $args[1], $pdo);
             
+        case 'previewStudentForManualClubAdd':
+            requireTeacherSession();
+            if (empty($_SESSION['is_admin']) && !checkIfClubAdmin($_SESSION['username'], $pdo)) {
+                return ['success' => false, 'message' => 'เฉพาะผู้ดูแลระบบชุมนุมเท่านั้นที่ค้นหานักเรียนจากหน้านี้ได้'];
+            }
+            $studentId = $args[0] ?? '';
+            if (!is_string($studentId) || trim($studentId) === '') {
+                return ['success' => false, 'message' => 'กรุณากรอกรหัสนักเรียน'];
+            }
+            header('Cache-Control: no-store');
+            $stmt = $pdo->prepare('SELECT student_id, name, level, room FROM students WHERE is_active = 1 AND student_id = ?');
+            $stmt->execute([trim($studentId)]);
+            $student = $stmt->fetch(PDO::FETCH_ASSOC);
+            return $student
+                ? ['success' => true, 'student' => $student]
+                : ['success' => false, 'message' => 'ไม่พบรหัสนักเรียนในรายชื่อนักเรียนที่ยังใช้งานอยู่'];
+
         case 'addStudentToClubManual':
             return addStudentToClubManual($args[0] ?? '', $args[1] ?? '', $pdo);
             
