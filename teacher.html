@@ -1586,6 +1586,7 @@
                 </div>
               </div>
               <div id="adminClubTeacherInfo" class="mb-2 text-primary fw-bold small" style="display:none;"></div>
+              <button type="button" class="btn btn-outline-primary fw-bold mb-2" onclick="addAdminClubMember()">เพิ่มนักเรียนเข้าชุมนุมที่เลือก</button>
               <div class="table-container">
                 <table class="table table-bordered table-sm" id="tableAdminClubMembers">
                   <thead><tr style="background-color: #e2d9f3;"><th>รหัสนักเรียน</th><th style="text-align:left;">ชื่อ-สกุล</th><th>ชั้น/ห้อง</th></tr></thead>
@@ -6257,9 +6258,44 @@ function loadTeachersForClub() {
       google.script.run.withSuccessHandler(clubs => {
         select.innerHTML = '<option value="">-- เลือกชุมนุมที่ต้องการตรวจสอบ --</option>';
         clubs.forEach(c => {
-          select.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+          select.add(new Option(c.name, c.name));
         });
       }).getAllClubsInfoWithStatus();
+    }
+
+    async function addAdminClubMember() {
+      const select = document.getElementById('adminSearchClubSelect');
+      const clubName = select.value;
+      if (!clubName) return Swal.fire('กรุณาเลือกชุมนุมก่อน', '', 'info');
+      const result = await Swal.fire({
+        title: 'เพิ่มนักเรียนเข้าชุมนุม',
+        text: clubName,
+        input: 'text',
+        inputLabel: 'รหัสนักเรียน',
+        showCancelButton: true,
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        allowEscapeKey: () => !Swal.isLoading(),
+        confirmButtonText: 'เพิ่มนักเรียน',
+        cancelButtonText: 'ยกเลิก',
+        preConfirm: value => {
+          const id = value.trim();
+          if (!id) {
+            Swal.showValidationMessage('กรุณากรอกรหัสนักเรียน');
+            return false;
+          }
+          return new Promise(resolve => {
+            const finish = response => {
+              if (!response?.success) Swal.showValidationMessage(activityEscape(response?.message || 'เพิ่มนักเรียนไม่สำเร็จ'));
+              resolve(Boolean(response?.success));
+            };
+            google.script.run.withSuccessHandler(finish).withFailureHandler(finish).addStudentToClubManual(clubName, id);
+          });
+        }
+      });
+      if (!result.isConfirmed) return;
+      if (select.value === clubName) fetchAdminClubMembers();
+      Swal.fire('เพิ่มนักเรียนเข้าชุมนุมแล้ว', '', 'success');
     }
 
     function fetchAdminClubMembers() {

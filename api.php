@@ -417,7 +417,7 @@ function routeAction($action, $args, $pdo) {
             return clubAdminUpdateTeacherName($args[0], $args[1], $pdo);
             
         case 'addStudentToClubManual':
-            return addStudentToClubManual($args[0], $args[1], $args[2], $pdo);
+            return addStudentToClubManual($args[0] ?? '', $args[1] ?? '', $pdo);
             
         case 'removeStudentFromClub':
             return removeStudentFromClub($args[0], $args[1], $args[2], $pdo);
@@ -4316,12 +4316,21 @@ function clubAdminUpdateTeacherName($username, $newName, $pdo) {
     return ['success' => true, 'message' => 'แก้ไขชื่อครูและข้อมูลชุมนุมที่เกี่ยวข้องเรียบร้อยแล้ว'];
 }
 
-function addStudentToClubManual($clubName, $stuId, $teacherName, $pdo) {
+function addStudentToClubManual($clubName, $stuId, $pdo) {
+    requireTeacherSession();
+    if (empty($_SESSION['is_admin']) && !checkIfClubAdmin($_SESSION['username'], $pdo)) {
+        return ['success' => false, 'message' => 'เฉพาะผู้ดูแลระบบชุมนุมเท่านั้นที่เพิ่มสมาชิกจากหน้านี้ได้'];
+    }
+    if (!is_string($clubName) || !is_string($stuId) || trim($clubName) === '' || trim($stuId) === '') {
+        return ['success' => false, 'message' => 'กรุณาเลือกชุมนุมและกรอกรหัสนักเรียน'];
+    }
+    $clubName = trim($clubName);
+    $stuId = trim($stuId);
     try {
         $pdo->beginTransaction();
         
         // Find student details
-        $stmtStu = $pdo->prepare("SELECT no, student_id, name, level, room FROM students WHERE is_active = 1 AND student_id = ?");
+        $stmtStu = $pdo->prepare("SELECT student_id, name, level, room FROM students WHERE is_active = 1 AND student_id = ? FOR UPDATE");
         $stmtStu->execute([$stuId]);
         $student = $stmtStu->fetch();
         
@@ -4331,7 +4340,7 @@ function addStudentToClubManual($clubName, $stuId, $teacherName, $pdo) {
         }
         
         // Check if student already in a club
-        $stmtCheck = $pdo->prepare("SELECT club_name FROM club_members WHERE student_id = ?");
+        $stmtCheck = $pdo->prepare("SELECT club_name FROM club_members WHERE student_id = ? FOR UPDATE");
         $stmtCheck->execute([$stuId]);
         $hasClub = $stmtCheck->fetchColumn();
         if ($hasClub) {
@@ -4339,6 +4348,21 @@ function addStudentToClubManual($clubName, $stuId, $teacherName, $pdo) {
             return ['success' => false, 'message' => "นักเรียนคนนี้มีชุมนุมแล้ว (" . $hasClub . ")"];
         }
         
+        $club = $pdo->prepare('SELECT name, limit_seats FROM clubs WHERE name = ? FOR UPDATE');
+        $club->execute([$clubName]);
+        $target = $club->fetch();
+        if (!$target) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'ไม่พบชุมนุมที่เลือก'];
+        }
+        $clubName = $target['name'];
+        $count = $pdo->prepare('SELECT COUNT(*) FROM club_members WHERE club_name = ?');
+        $count->execute([$clubName]);
+        if ((int)$target['limit_seats'] > 0 && (int)$count->fetchColumn() >= (int)$target['limit_seats']) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'ชุมนุมนี้เต็มแล้ว'];
+        }
+
         // Register manual
         $stmtInsert = $pdo->prepare("INSERT INTO club_members (club_name, student_id, name, level, room) VALUES (?, ?, ?, ?, ?)");
         $stmtInsert->execute([$clubName, trim($student['student_id']), trim($student['name']), trim($student['level']), trim($student['room'])]);
