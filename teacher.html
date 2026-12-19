@@ -1988,6 +1988,10 @@
                 </div>
                 <div class="col-4"><button class="btn btn-info text-white w-100 fw-bold shadow-sm" onclick="loadAdminLogs()">🔄 โหลด</button></div>
               </div>
+              <div class="mb-3">
+                <label for="adminLogSearch" class="form-label fw-bold">ค้นหานักเรียน</label>
+                <input type="search" id="adminLogSearch" class="form-control" placeholder="พิมพ์ชื่อ นามสกุล หรือรหัสนักเรียน" oninput="filterAdminLogs()" autocomplete="off">
+              </div>
               <div class="table-container" id="divAdminDeductLog">
                 <table class="table table-bordered table-sm mb-0" id="tableAdminDeductLog"><thead style="background-color: #f8d7da;"><tr><th>เวลา</th><th>นักเรียน</th><th>เหตุผล</th><th>แต้ม</th><th>ครู</th><th>จัดการ</th></tr></thead><tbody><tr><td colspan="6" class="text-center text-muted">กดโหลดข้อมูล</td></tr></tbody></table>
               </div>
@@ -6170,24 +6174,61 @@ function loadTeachersForClub() {
       if(type === 'deduct') { document.getElementById('divAdminDeductLog').style.display = 'block'; document.getElementById('divAdminRewardLog').style.display = 'none'; } 
       else { document.getElementById('divAdminDeductLog').style.display = 'none'; document.getElementById('divAdminRewardLog').style.display = 'block'; }
     }
+    let adminLogs = null;
+    let adminLogsLoading = false;
+
+    function filterAdminLogs() {
+      const query = document.getElementById('adminLogSearch').value.trim().toLowerCase();
+      if (!adminLogs) {
+        if (query && !adminLogsLoading) loadAdminLogs();
+        return;
+      }
+
+      const terms = query.split(/\s+/).filter(Boolean);
+      const matches = log => {
+        const name = String(log.stuName ?? '').toLowerCase();
+        const studentId = String(log.studentId ?? '');
+        return terms.every(term => name.includes(term) || studentId.includes(term));
+      };
+      const deductions = adminLogs.deductions.filter(matches);
+      const rewards = adminLogs.rewards.filter(matches);
+      renderAdminDeductionLogs(document.querySelector('#tableAdminDeductLog tbody'), deductions, Boolean(query));
+
+      const tReward = document.querySelector('#tableAdminRewardLog tbody');
+      if (!rewards.length) {
+        const message = query ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ยังไม่มีประวัติการบวกคะแนน';
+        tReward.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">${message}</td></tr>`;
+        return;
+      }
+      tReward.innerHTML = rewards.map(log => `<tr><td class="small">${activityEscape(log.date)}</td>
+        <td class="text-start">${activityEscape(log.stuName)}<br><small class="text-muted">${activityEscape(log.studentId)} · ${activityEscape(log.classInfo)}</small></td>
+        <td class="text-start">${activityEscape(log.reason)}</td>
+        <td class="text-success fw-bold">+${activityEscape(log.points)}</td><td>${activityEscape(log.teacher)}</td></tr>`).join('');
+    }
+
     function loadAdminLogs() {
+      if (adminLogsLoading) return;
+      adminLogsLoading = true;
+      adminLogs = null;
       const tDeduct = document.querySelector('#tableAdminDeductLog tbody'), tReward = document.querySelector('#tableAdminRewardLog tbody');
       tDeduct.innerHTML = '<tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>';
       tReward.innerHTML = '<tr><td colspan="5" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>';
       google.script.run.withSuccessHandler(res => {
-        renderAdminDeductionLogs(tDeduct, res.deductions || []);
-        if(!res.rewards || res.rewards.length === 0) { tReward.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">ยังไม่มีประวัติการบวกคะแนน</td></tr>'; } 
-        else { tReward.innerHTML = res.rewards.map(log => `<tr><td style="font-size:0.75rem;">${log.date}</td><td style="font-size:0.85rem; text-align:left;">${log.stuName}<br><small class="text-muted">${log.classInfo}</small></td><td style="font-size:0.85rem; text-align:left;">${log.reason}</td><td class="text-success fw-bold text-center">+${log.points}</td><td style="font-size:0.85rem; text-align:center;">ครู${log.teacher}</td></tr>`).join(''); }
+        adminLogsLoading = false;
+        adminLogs = { deductions: res.deductions || [], rewards: res.rewards || [] };
+        filterAdminLogs();
       }).withFailureHandler(error => {
+        adminLogsLoading = false;
         tDeduct.innerHTML = '<tr><td colspan="6" class="text-center text-danger">โหลดข้อมูลไม่สำเร็จ</td></tr>';
         tReward.innerHTML = '<tr><td colspan="5" class="text-center text-danger">โหลดข้อมูลไม่สำเร็จ</td></tr>';
         Swal.fire('โหลดประวัติไม่สำเร็จ', error?.message || 'กรุณาลองใหม่อีกครั้ง', 'error');
       }).getAdminLogs(getGlobalAcademicPeriod().academicYear, getGlobalAcademicPeriod().semester);
     }
 
-    function renderAdminDeductionLogs(tbody, logs) {
+    function renderAdminDeductionLogs(tbody, logs, searching) {
       if (!logs.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">ยังไม่มีประวัติการหักคะแนน</td></tr>';
+        const message = searching ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ยังไม่มีประวัติการหักคะแนน';
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">${message}</td></tr>`;
         return;
       }
       tbody.innerHTML = logs.map((log, index) => {
@@ -6198,7 +6239,7 @@ function loadTeachersForClub() {
           ? '<span class="badge text-bg-secondary">ยกเลิกแล้ว</span>'
           : `<button type="button" class="btn btn-sm btn-outline-danger text-nowrap" data-deduction-index="${index}">ยกเลิกรายการ</button>`;
         return `<tr><td class="small">${activityEscape(log.date)}</td>
-          <td class="text-start">${activityEscape(log.stuName)}<br><small class="text-muted">${activityEscape(log.classInfo)}</small></td>
+          <td class="text-start">${activityEscape(log.stuName)}<br><small class="text-muted">${activityEscape(log.studentId)} · ${activityEscape(log.classInfo)}</small></td>
           <td class="text-start">${activityEscape(log.reason)}${details}</td>
           <td class="${log.cancelledAt ? 'text-muted text-decoration-line-through' : 'text-danger fw-bold'}">-${activityEscape(log.points)}</td>
           <td>${activityEscape(log.teacher)}</td><td>${action}</td></tr>`;

@@ -2349,10 +2349,11 @@ function getAdminLogs($academicYear, $semester, $pdo) {
         ];
     }
     
-    $stmtR = $pdo->prepare("SELECT datetime, level, room, name, reason, points, teacher_name FROM rewards WHERE datetime BETWEEN ? AND ? ORDER BY datetime DESC");
+    $stmtR = $pdo->prepare("SELECT datetime, student_id, level, room, name, reason, points, teacher_name FROM rewards WHERE datetime BETWEEN ? AND ? ORDER BY datetime DESC");
     $stmtR->execute([$periodStart, $periodEnd]);
     while ($row = $stmtR->fetch()) {
         $rewards[] = [
+            'studentId' => $row['student_id'],
             'date' => $row['datetime'],
             'classInfo' => $row['level'] . '/' . $row['room'],
             'stuName' => $row['name'],
