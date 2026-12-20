@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="color-scheme" content="light">
   <link rel="icon" type="image/png" href="logo.png?v=20260920">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>MMV Student Space | โรงเรียนมกุฎเมืองราชวิทยาลัย</title>
   <link href="assets/vendor/bootstrap/bootstrap.min.css?v=5.3.0" rel="stylesheet">
   <link rel="stylesheet" href="assets/vendor/fontawesome/css/all.min.css?v=6.4.0">
@@ -95,6 +95,12 @@
     .score-total { font-size: clamp(1.2rem, 3vw, 1.55rem); font-weight: 750; }
     .score-history { list-style: none; padding: 0; margin: 0; color: #3c4a60; font-size: .875rem; }
     .score-history li { padding: .55rem 0; border-top: 1px solid var(--score-border); }
+    #displayStudentName { overflow-wrap: anywhere; }
+    .student-profile, .student-profile > div:first-child { min-width: 0; }
+    @media (max-width: 575.98px) {
+      .student-profile > div:last-child { width: 100%; }
+      .student-profile button { width: 100%; min-height: 44px; }
+    }
   </style>
 </head>
 <body>
@@ -134,7 +140,7 @@
 <div id="dashboardContainer" class="container d-none" style="max-width: 1200px;">
   
   <!-- ส่วนหัว (Header) แจ้งชื่อนักเรียน -->
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 bg-white p-4 rounded-4 shadow-sm" style="border: 1px solid #e2e8f0;">
+  <div class="student-profile d-flex flex-wrap justify-content-between align-items-center mb-4 bg-white p-3 p-md-4 rounded-4 shadow-sm" style="border: 1px solid #e2e8f0;">
       <div class="d-flex align-items-center gap-3">
           <div id="studentAvatarHeaderContainer" class="flex-shrink-0">
               <div class="bg-primary text-white p-3 rounded-circle d-flex align-items-center justify-content-center" style="width: 54px; height: 54px;">

@@ -11,7 +11,7 @@
   <meta charset="UTF-8">
   <meta name="color-scheme" content="light">
   <link rel="icon" type="image/png" href="logo.png?v=20260920">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ระบบบันทึกและสรุปผลเวลาเรียน - มกุฎเมืองราชวิทยาลัย</title>
   
   <link href="assets/vendor/bootstrap/bootstrap.min.css?v=5.3.0" rel="stylesheet">
@@ -241,6 +241,7 @@
     /* Main Content & Topbar */
     .main-content { 
       width: 100%; 
+      min-width: 0;
       margin-left: 270px; 
       transition: all 0.3s ease-in-out; 
       min-height: 100vh; 
@@ -278,7 +279,7 @@
     /* =======================================================
        Comprehensive Mobile & Tablet Responsive Optimizations
        ======================================================= */
-    @media (max-width: 768px) {
+    @media (width < 992px) {
       html, body {
         overflow-x: hidden;
         -webkit-tap-highlight-color: transparent;
@@ -353,7 +354,10 @@
       
       .topbar {
         padding: 10px 14px !important;
+        gap: .5rem;
+        flex-wrap: wrap;
       }
+      .topbar > div:first-child { flex: 1 1 11rem; min-width: 0; }
       .hamburger {
         display: flex !important;
         align-items: center;
@@ -371,10 +375,9 @@
       
       #pageTitle {
         font-size: 1.02rem !important;
-        max-width: calc(100vw - 110px);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        min-width: 0;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
       }
       
       .container-fluid {
@@ -439,7 +442,7 @@
 
       /* Table styling on mobile */
       .table-container {
-        max-height: 350px !important;
+        max-height: clamp(12rem, 55dvh, 27.5rem) !important;
         border-radius: 10px !important;
       }
       .table th, .table td {
@@ -512,6 +515,7 @@
     
     .table-container, .table-responsive { 
       overflow-x: auto; 
+      max-width: 100%;
       font-size: 0.9rem; 
       max-height: 440px; 
       overflow-y: auto; 
@@ -721,18 +725,24 @@
     #adminMenuSelect { display: none; }
     #adminMenuList .btn { text-align: start; white-space: normal; padding: .35rem .65rem; line-height: 1.3; }
     #desktopSidebarToggle { display: none; }
-    @media (min-width: 769px) {
+    @media (min-width: 992px) {
       #desktopSidebarToggle { display: inline-flex; align-items: center; gap: .35rem; }
       #sidebar.desktop-collapsed { display: none; }
       #sidebar.desktop-collapsed + #mainContent { margin-left: 0; }
     }
     #adminSection.admin-menu-layout > [data-admin-menu] { grid-column: 2; grid-row: 1; min-width: 0; }
     #adminSection > .row[data-admin-menu] > :not([hidden]) { width: 100%; }
-    @media (max-width: 768px) {
+    @media (width < 1200px) {
       #adminSection.admin-menu-layout { grid-template-columns: minmax(0, 1fr); }
       #adminSection.admin-menu-layout > [data-admin-menu] { grid-column: 1; grid-row: 2; }
       #adminMenuList { display: none; }
       #adminMenuSelect { display: block; }
+    }
+    @media (width < 576px) {
+      .modal-dialog { margin: .5rem; }
+      .modal-dialog-scrollable { height: calc(100dvh - 1rem); }
+      .modal-footer { flex-wrap: wrap; }
+      .topbar .hamburger, .topbar #activeAcademicPeriodBadge { min-height: 44px; }
     }
     .table-title { 
       font-weight: 600; 
@@ -885,7 +895,7 @@
       <div class="main-content" id="mainContent">
         <div class="topbar">
           <div class="d-flex align-items-center">
-            <button class="hamburger me-3" onclick="toggleSidebar()">☰</button>
+            <button class="hamburger me-2 flex-shrink-0" type="button" aria-label="เมนูหลัก" aria-controls="sidebar" onclick="toggleSidebar()">☰</button>
             <button class="btn btn-sm btn-outline-primary me-2" type="button" id="desktopSidebarToggle" aria-controls="sidebar" aria-expanded="true" onclick="toggleDesktopSidebar()">
               <i class="fas fa-bars" aria-hidden="true"></i><span>ซ่อนเมนูหลัก</span>
             </button>
@@ -3539,7 +3549,7 @@
     function switchTab(tab) {
       if (tab === 'admin' && !isAdminUser) tab = 'dashboard';
       if (tab === 'activityadmin' && !isActivityAdminMode && !isAdminUser) tab = 'dashboard';
-      if (window.innerWidth <= 768) {
+      if (window.matchMedia('(width < 992px)').matches) {
         const sidebar = document.getElementById('sidebar');
         const overlay = document.getElementById('sidebarOverlay');
         if (sidebar) sidebar.classList.remove('active');
