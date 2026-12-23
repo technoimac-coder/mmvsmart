@@ -718,6 +718,62 @@
       #adminActivityReportTable .activity-report-head { min-width: 150px !important; max-width: 190px !important; }
     }
     
+    @media (max-width: 768px) {
+      #activitySection .row > *, #activitySection select { min-width: 0; }
+      #activityStudentList .activity-matrix-wrap {
+        max-height: 65vh;
+        max-height: 65dvh;
+        border: 0;
+        background: transparent;
+      }
+      #activityStudentList .activity-matrix {
+        display: block;
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+      #activityStudentList .activity-matrix thead { display: none; }
+      #activityStudentList .activity-matrix tbody { display: block; }
+      #activityStudentList .activity-matrix tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: .75rem;
+        margin-bottom: .75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        background: white;
+      }
+      #activityStudentList .activity-matrix td {
+        min-width: 0;
+        border: 0;
+        padding: .35rem .15rem !important;
+        font-size: .9rem;
+      }
+      #activityStudentList .activity-matrix td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: .8rem;
+        font-weight: 500;
+        color: #475569;
+        margin-bottom: .25rem;
+      }
+      #activityStudentList .activity-matrix td:nth-child(2) { grid-column: span 2; }
+      #activityStudentList .activity-matrix td:nth-child(3) {
+        grid-column: 1 / -1;
+        font-weight: 700;
+        font-size: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      #activityStudentList .activity-matrix td.activity-choice {
+        grid-column: 1 / -1;
+        text-align: left;
+      }
+      #activitySection .activity-matrix-status { width: 100%; min-height: 44px; }
+      #activitySection .activity-status { flex: 1 1 100% !important; min-height: 44px; }
+      #activitySummary > .col { flex: 1 1 50%; }
+      #activitySummary .card { height: 100%; margin-bottom: 0 !important; }
+      #btnLoadAdvisorActivityReport { width: 100%; }
+    }
+
     .club-room-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
@@ -5649,9 +5705,13 @@ function loadTeachersForClub() {
       }
       const head = activities.map(item => `<th class="text-center activity-matrix-head">${activityEscape(item.name)}<br><small>${activityEscape(item.activityDate)}</small></th>`).join('');
       const rows = students.map(student => `<tr data-student-id="${activityEscape(student.id)}">
-        <td class="text-center fw-bold">${activityEscape(student.no)}</td><td class="text-nowrap">${activityEscape(student.id)}</td><td class="text-nowrap">${activityEscape(student.name)}</td>
-        ${activities.map(item => { const saved = student.statuses?.[String(item.id)]?.status || ''; return `<td>${activityStatusOptions(saved, readOnly || item.status !== 'open')}</td>`; }).join('')}
-        <td class="text-center matrix-joined">${Number(student.joined || 0)}</td><td class="text-center matrix-percent">${Number(student.percent || 0).toFixed(2)}%</td><td class="text-center matrix-result"><span class="badge ${student.passed ? 'bg-success' : 'bg-danger'}">${student.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span></td>
+        <td class="text-center fw-bold" data-label="เลขที่">${activityEscape(student.no)}</td><td class="text-nowrap" data-label="รหัสนักเรียน">${activityEscape(student.id)}</td><td class="text-nowrap">${activityEscape(student.name)}</td>
+        ${activities.map(item => {
+          const saved = student.statuses?.[String(item.id)]?.status || '';
+          const label = activityEscape(item.name + ' · ' + item.activityDate);
+          return `<td class="activity-choice" data-label="${label}">${activityStatusOptions(saved, readOnly || item.status !== 'open')}</td>`;
+        }).join('')}
+        <td class="text-center matrix-joined" data-label="เข้าร่วมรวม">${Number(student.joined || 0)}</td><td class="text-center matrix-percent" data-label="ร้อยละ">${Number(student.percent || 0).toFixed(2)}%</td><td class="text-center matrix-result" data-label="ผล"><span class="badge ${student.passed ? 'bg-success' : 'bg-danger'}">${student.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span></td>
       </tr>`).join('');
       box.innerHTML = `<div class="alert alert-info py-2 small">${readOnly ? 'รายงานกิจกรรมห้องที่ปรึกษา' : 'เลือกสถานะของนักเรียนในแต่ละกิจกรรม แล้วกดบันทึก'} · ปี ${activityEscape(res.academicYear)} ภาคเรียนที่ ${Number(res.semester)} · ผ่านอย่างน้อย ${Number(res.passThreshold || 80)}%</div><div class="table-responsive activity-matrix-wrap"><table class="table table-bordered table-sm align-middle activity-matrix"><thead><tr><th>เลขที่</th><th>รหัสประจำตัว</th><th>ชื่อ-นามสกุล</th>${head}<th>เข้าร่วมรวม</th><th>คิดเป็นร้อยละ</th><th>ประเมิน</th></tr></thead><tbody>${rows}</tbody></table></div>`;
       box.querySelectorAll('.activity-matrix-status').forEach(select => select.addEventListener('change', updateActivityMatrixSummary));
