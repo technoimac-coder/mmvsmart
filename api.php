@@ -1410,7 +1410,7 @@ function buildActivityReport($level, $room, $academicYear, $semester, $pdo) {
             $count = (int)$record['total'];
             $totals[$studentId]['checked'] += $count;
             if ($record['status'] === 'เข้าร่วม') $totals[$studentId]['joined'] += $count;
-            elseif ($record['status'] === 'ลา (มีใบรับรองแพทย์)') $totals[$studentId]['leave'] += $count;
+            elseif (in_array($record['status'], ['ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก'], true)) $totals[$studentId]['leave'] += $count;
             elseif ($record['status'] === 'ไม่เข้าร่วมกิจกรรม') $totals[$studentId]['absent'] += $count;
         }
         $statusStmt = $pdo->prepare("SELECT activity_id, student_id, status FROM activity_attendance WHERE level = ? AND room = ? AND activity_id IN ($placeholders)");
@@ -1426,7 +1426,7 @@ function buildActivityReport($level, $room, $academicYear, $semester, $pdo) {
     $reportStudents = [];
     foreach ($students as $student) {
         $counts = $totals[(string)$student['id']];
-            // A medically certified leave is a recorded activity outcome and
+            // Medical leave or an external school activity
             // counts toward participation, while remaining reported separately.
             $participated = $counts['joined'] + $counts['leave'];
             $percent = $activityCount > 0 ? round(($participated * 100) / $activityCount, 2) : 0;
@@ -1543,7 +1543,7 @@ function saveActivityAttendance($activityId, $level, $room, $records, $teacherNa
     foreach ($studentStmt->fetchAll(PDO::FETCH_ASSOC) as $student) {
         $students[trim($student['student_id'])] = trim($student['name']);
     }
-    $validStatuses = ['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ไม่เข้าร่วมกิจกรรม'];
+    $validStatuses = ['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก', 'ไม่เข้าร่วมกิจกรรม'];
     $normalized = [];
     foreach ($records as $record) {
         if (!is_array($record)) throw new InvalidArgumentException('รูปแบบรายการนักเรียนไม่ถูกต้อง');
@@ -1637,7 +1637,7 @@ function saveActivityMatrix($level, $room, $rows, $teacherName, $pdo) {
     $studentStmt->execute([$level, $room]);
     $students = [];
     foreach ($studentStmt->fetchAll(PDO::FETCH_ASSOC) as $student) $students[trim($student['student_id'])] = trim($student['name']);
-    $validStatuses = ['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ไม่เข้าร่วมกิจกรรม'];
+    $validStatuses = ['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก', 'ไม่เข้าร่วมกิจกรรม'];
     $normalized = [];
     foreach ($rows as $row) {
         if (!is_array($row)) throw new InvalidArgumentException('รูปแบบรายชื่อนักเรียนไม่ถูกต้อง');

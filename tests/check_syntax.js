@@ -79,7 +79,7 @@ if (roster[1][1] !== '74001') throw new Error('SheetJS roster round-trip failed'
   'idx_activity_period',
   'academic_year, semester',
   'กรุณาบันทึกสถานะนักเรียนให้ครบทั้งห้อง',
-  "['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ไม่เข้าร่วมกิจกรรม']"
+  "['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก', 'ไม่เข้าร่วมกิจกรรม']"
 ].forEach(required => {
   if (!apiSource.includes(required)) throw new Error(`Missing activity API: ${required}`);
 });
@@ -132,7 +132,7 @@ const activityUiBlock = html.slice(
   html.indexOf('function renderActivityStudents'),
   html.indexOf('function checkAndLoadAtt')
 );
-['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ไม่เข้าร่วมกิจกรรม'].forEach(status => {
+['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก', 'ไม่เข้าร่วมกิจกรรม'].forEach(status => {
   if (!activityApiBlock.includes(status)) throw new Error(`Activity API status is missing: ${status}`);
   if (!activityUiBlock.includes(status)) throw new Error(`Activity UI status is missing: ${status}`);
 });

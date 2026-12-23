@@ -5629,7 +5629,7 @@ function loadTeachersForClub() {
     }
 
     function activityStatusOptions(selected, readOnly) {
-      const statuses = ['', 'เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ไม่เข้าร่วมกิจกรรม'];
+      const statuses = ['', 'เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก', 'ไม่เข้าร่วมกิจกรรม'];
       return `<select class="form-select form-select-sm activity-matrix-status ${selected === 'เข้าร่วม' ? 'text-success' : selected === 'ไม่เข้าร่วมกิจกรรม' ? 'text-danger' : selected ? 'text-info' : 'text-secondary'}" ${readOnly ? 'disabled' : ''}>${statuses.map(status => `<option value="${activityEscape(status)}" ${status === selected ? 'selected' : ''}>${status || 'ยังไม่เช็ก'}</option>`).join('')}</select>`;
     }
 
@@ -5663,7 +5663,7 @@ function loadTeachersForClub() {
       if (!activityMatrixData) return;
       const activityCount = (activityMatrixData.activities || []).length;
       document.querySelectorAll('.activity-matrix tbody tr').forEach(row => {
-        const joined = Array.from(row.querySelectorAll('.activity-matrix-status')).filter(select => select.value === 'เข้าร่วม' || select.value === 'ลา (มีใบรับรองแพทย์)').length;
+        const joined = Array.from(row.querySelectorAll('.activity-matrix-status')).filter(select => select.value === 'เข้าร่วม' || select.value === 'ลา (มีใบรับรองแพทย์)' || select.value === 'ลากิจร่วมกิจกรรมภายนอก').length;
         const percent = activityCount ? (joined * 100 / activityCount) : 0;
         row.querySelector('.matrix-joined').textContent = joined;
         row.querySelector('.matrix-percent').textContent = `${percent.toFixed(2)}%`;
@@ -5710,8 +5710,8 @@ function loadTeachersForClub() {
 
     function renderActivityStudents(activity) {
       const box = document.getElementById('activityStudentList');
-      const statuses = ['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ไม่เข้าร่วมกิจกรรม'];
-      const statusClasses = {'เข้าร่วม':'btn-success','ลา (มีใบรับรองแพทย์)':'btn-info','ไม่เข้าร่วมกิจกรรม':'btn-danger'};
+      const statuses = ['เข้าร่วม', 'ลา (มีใบรับรองแพทย์)', 'ลากิจร่วมกิจกรรมภายนอก', 'ไม่เข้าร่วมกิจกรรม'];
+      const statusClasses = {'เข้าร่วม':'btn-success','ลา (มีใบรับรองแพทย์)':'btn-info','ลากิจร่วมกิจกรรมภายนอก':'btn-warning','ไม่เข้าร่วมกิจกรรม':'btn-danger'};
       if (!activityStudents.length) {
         box.innerHTML = '<div class="alert alert-warning text-center">ไม่พบนักเรียนในห้องนี้</div>';
         document.getElementById('saveActivityBtn').style.display = 'none';
@@ -5741,18 +5741,18 @@ function loadTeachersForClub() {
       });
       button.classList.remove('btn-outline-secondary');
       button.classList.add('active');
-      const color = {'เข้าร่วม':'btn-success','ลา (มีใบรับรองแพทย์)':'btn-info','ไม่เข้าร่วมกิจกรรม':'btn-danger'}[button.dataset.status];
+      const color = {'เข้าร่วม':'btn-success','ลา (มีใบรับรองแพทย์)':'btn-info','ลากิจร่วมกิจกรรมภายนอก':'btn-warning','ไม่เข้าร่วมกิจกรรม':'btn-danger'}[button.dataset.status];
       button.classList.add(color);
       updateActivitySummary();
     }
 
     function updateActivitySummary() {
-      const counts = {'เข้าร่วม':0,'ลา (มีใบรับรองแพทย์)':0,'ไม่เข้าร่วมกิจกรรม':0,'ยังไม่เช็ก':0};
+      const counts = {'เข้าร่วม':0,'ลา (มีใบรับรองแพทย์)':0,'ลากิจร่วมกิจกรรมภายนอก':0,'ไม่เข้าร่วมกิจกรรม':0,'ยังไม่เช็ก':0};
       document.querySelectorAll('.activity-student-card').forEach(card => {
         const status = card.querySelector('.activity-status.active')?.dataset.status || 'ยังไม่เช็ก';
         counts[status]++;
       });
-      const colors = {'เข้าร่วม':'success','ลา (มีใบรับรองแพทย์)':'info','ไม่เข้าร่วมกิจกรรม':'danger','ยังไม่เช็ก':'secondary'};
+      const colors = {'เข้าร่วม':'success','ลา (มีใบรับรองแพทย์)':'info','ลากิจร่วมกิจกรรมภายนอก':'warning','ไม่เข้าร่วมกิจกรรม':'danger','ยังไม่เช็ก':'secondary'};
       const summary = document.getElementById('activitySummary');
       summary.innerHTML = Object.entries(counts).map(([name,count]) => `<div class="col"><div class="card border-0 shadow-sm text-center p-2"><small>${name}</small><b class="text-${colors[name]} fs-5">${count}</b></div></div>`).join('');
       summary.style.display = 'flex';
